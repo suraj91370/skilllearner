@@ -1588,6 +1588,209 @@ class AdminController extends Controller
     }
 
     /**
+     * Upload and store a new Course (Super Admin Only).
+     */
+    public function storeCourse(Request $request): RedirectResponse|JsonResponse
+    {
+        $validated = $request->validate([
+            'title' => ['required', 'string', 'max:255'],
+            'slug' => ['nullable', 'string', 'max:255', 'unique:courses,slug'],
+            'category' => ['nullable', 'string', 'max:100'],
+            'instructor' => ['nullable', 'string', 'max:100'],
+            'lessons' => ['nullable', 'integer', 'min:1'],
+            'duration' => ['nullable', 'string', 'max:50'],
+            'video_url' => ['nullable', 'string', 'max:500'],
+            'embed_url' => ['nullable', 'string', 'max:500'],
+            'thumbnail_file' => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp,svg', 'max:5120'],
+            'thumbnail_url' => ['nullable', 'string', 'max:500'],
+            'is_visible' => ['nullable'],
+        ]);
+
+        $slug = ! empty($validated['slug']) ? Str::slug($validated['slug']) : Str::slug($validated['title']);
+        $originalSlug = $slug;
+        $counter = 1;
+        while (Course::where('slug', $slug)->exists()) {
+            $slug = "{$originalSlug}-{$counter}";
+            $counter++;
+        }
+
+        $thumbnail = null;
+        if ($request->hasFile('thumbnail_file')) {
+            $file = $request->file('thumbnail_file');
+            $destPath = public_path('uploads/courses');
+            if (! file_exists($destPath)) {
+                mkdir($destPath, 0755, true);
+            }
+            $filename = 'course_thumb_'.time().'_'.uniqid().'.'.$file->getClientOriginalExtension();
+            $file->move($destPath, $filename);
+            $thumbnail = 'uploads/courses/'.$filename;
+        } elseif (! empty($validated['thumbnail_url'])) {
+            $thumbnail = trim($validated['thumbnail_url']);
+        }
+
+        $embedUrl = $validated['embed_url'] ?? null;
+        if (empty($embedUrl) && ! empty($validated['video_url'])) {
+            $embedUrl = $this->formatVideoEmbedUrl($validated['video_url']);
+        }
+
+        $course = Course::create([
+            'title' => $validated['title'],
+            'slug' => $slug,
+            'category' => $validated['category'] ?? 'Masterclass',
+            'instructor' => $validated['instructor'] ?? 'SkillLearner Mentor',
+            'lessons' => $validated['lessons'] ?? 4,
+            'duration' => $validated['duration'] ?? '1h 30m',
+            'video_url' => $validated['video_url'] ?? 'https://www.youtube.com/watch?v=0VKDTph4Kqw',
+            'embed_url' => $embedUrl ?: 'https://www.youtube-nocookie.com/embed/0VKDTph4Kqw',
+            'thumbnail' => $thumbnail,
+            'banner_title' => strtoupper($validated['title']),
+            'banner_tag' => 'Practical masterclass with hands-on lessons',
+            'accent' => '#1877f2',
+            'gradient' => 'linear-gradient(135deg, #0a1128 0%, #1e3a8a 60%, #030712 100%)',
+            'is_visible' => $request->boolean('is_visible', true),
+        ]);
+
+        if ($request->wantsJson() || $request->ajax()) {
+            return response()->json([
+                'success' => true,
+                'message' => "Course '{$course->title}' uploaded successfully!",
+                'course' => $course,
+            ]);
+        }
+
+        return redirect()->route('admin.courses')->with('success', "Course '{$course->title}' uploaded successfully!");
+    }
+
+    /**
+     * Update an existing Course details and thumbnail (Super Admin Only).
+     */
+    public function updateCourse(Request $request, Course $course): RedirectResponse|JsonResponse
+    {
+        $validated = $request->validate([
+            'title' => ['required', 'string', 'max:255'],
+            'slug' => ['nullable', 'string', 'max:255', 'unique:courses,slug,'.$course->id],
+            'category' => ['nullable', 'string', 'max:100'],
+            'instructor' => ['nullable', 'string', 'max:100'],
+            'lessons' => ['nullable', 'integer', 'min:1'],
+            'duration' => ['nullable', 'string', 'max:50'],
+            'video_url' => ['nullable', 'string', 'max:500'],
+            'embed_url' => ['nullable', 'string', 'max:500'],
+            'thumbnail_file' => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp,svg', 'max:5120'],
+            'thumbnail_url' => ['nullable', 'string', 'max:500'],
+            'is_visible' => ['nullable'],
+        ]);
+
+        if (! empty($validated['slug'])) {
+            $course->slug = Str::slug($validated['slug']);
+        }
+
+        $course->title = $validated['title'];
+        $course->banner_title = strtoupper($validated['title']);
+        $course->category = $validated['category'] ?? $course->category;
+        $course->instructor = $validated['instructor'] ?? $course->instructor;
+        $course->lessons = $validated['lessons'] ?? $course->lessons;
+        $course->duration = $validated['duration'] ?? $course->duration;
+
+        if ($request->has('is_visible')) {
+            $course->is_visible = $request->boolean('is_visible');
+        }
+
+        if (! empty($validated['video_url'])) {
+            $course->video_url = $validated['video_url'];
+            $course->embed_url = ! empty($validated['embed_url'])
+                ? $validated['embed_url']
+                : $this->formatVideoEmbedUrl($validated['video_url']);
+        } elseif (! empty($validated['embed_url'])) {
+            $course->embed_url = $validated['embed_url'];
+        }
+
+        if ($request->hasFile('thumbnail_file')) {
+            $file = $request->file('thumbnail_file');
+            $destPath = public_path('uploads/courses');
+            if (! file_exists($destPath)) {
+                mkdir($destPath, 0755, true);
+            }
+            $filename = 'course_thumb_'.time().'_'.uniqid().'.'.$file->getClientOriginalExtension();
+            $file->move($destPath, $filename);
+            $course->thumbnail = 'uploads/courses/'.$filename;
+        } elseif ($request->filled('thumbnail_url')) {
+            $course->thumbnail = trim($validated['thumbnail_url']);
+        }
+
+        $course->save();
+
+        if ($request->wantsJson() || $request->ajax()) {
+            return response()->json([
+                'success' => true,
+                'message' => "Course '{$course->title}' updated successfully!",
+                'course' => $course,
+            ]);
+        }
+
+        return redirect()->route('admin.courses')->with('success', "Course '{$course->title}' updated successfully!");
+    }
+
+    /**
+     * Dedicated Quick Thumbnail Update for a Course (Super Admin Only).
+     */
+    public function updateCourseThumbnail(Request $request, Course $course): RedirectResponse|JsonResponse
+    {
+        $request->validate([
+            'thumbnail_file' => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp,svg', 'max:5120'],
+            'thumbnail_url' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        if ($request->hasFile('thumbnail_file')) {
+            $file = $request->file('thumbnail_file');
+            $destPath = public_path('uploads/courses');
+            if (! file_exists($destPath)) {
+                mkdir($destPath, 0755, true);
+            }
+            $filename = 'course_thumb_'.time().'_'.uniqid().'.'.$file->getClientOriginalExtension();
+            $file->move($destPath, $filename);
+            $course->thumbnail = 'uploads/courses/'.$filename;
+            $course->save();
+        } elseif ($request->filled('thumbnail_url')) {
+            $course->thumbnail = trim($request->input('thumbnail_url'));
+            $course->save();
+        }
+
+        if ($request->wantsJson() || $request->ajax()) {
+            return response()->json([
+                'success' => true,
+                'message' => "Thumbnail for '{$course->title}' updated successfully!",
+                'thumbnail' => $course->thumbnail,
+            ]);
+        }
+
+        return back()->with('success', "Thumbnail for '{$course->title}' updated successfully!");
+    }
+
+    /**
+     * Delete a Course (Super Admin Only).
+     */
+    public function destroyCourse(Course $course): RedirectResponse
+    {
+        $title = $course->title;
+        $course->delete();
+
+        return redirect()->route('admin.courses')->with('success', "Course '{$title}' deleted successfully.");
+    }
+
+    private function formatVideoEmbedUrl(?string $url): ?string
+    {
+        if (empty($url)) {
+            return null;
+        }
+
+        if (preg_match('/(?:youtube\.com\/(?:watch\?v=|embed\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/', $url, $matches)) {
+            return 'https://www.youtube-nocookie.com/embed/'.$matches[1];
+        }
+
+        return $url;
+    }
+
+    /**
      * All Orders, Transactions & Refund Management Dashboard (Super Admin & Admin).
      */
     public function orders(Request $request): View
