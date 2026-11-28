@@ -86,7 +86,13 @@
                         <div class="my-course-card-item" data-title="{{ strtolower($c['title']) }}" id="course-card-{{ $c['id'] }}">
                             <!-- Top Banner Image / Graphic -->
                             <div class="course-banner-wrapper">
-                                @include('portal.partials.course-banner-graphic', ['course' => $c])
+                                @if(!empty($c['thumbnail']))
+                                    <img src="{{ str_starts_with($c['thumbnail'], 'http') ? $c['thumbnail'] : asset($c['thumbnail']) }}" 
+                                         alt="{{ $c['title'] }}" 
+                                         style="width: 100%; height: 100%; object-fit: cover; display: block;">
+                                @else
+                                    @include('portal.partials.course-banner-graphic', ['course' => $c])
+                                @endif
                             </div>
 
                             <!-- Course Title (Centered) -->

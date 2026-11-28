@@ -1131,7 +1131,11 @@ Route::middleware(['role:super_admin'])->prefix('admin')->group(function () {
 
     // Course Management & Show/Hide Control
     Route::get('/courses', [AdminController::class, 'courses'])->name('admin.courses');
+    Route::post('/courses', [AdminController::class, 'storeCourse'])->name('admin.courses.store');
+    Route::put('/courses/{course}', [AdminController::class, 'updateCourse'])->name('admin.courses.update');
+    Route::post('/courses/{course}/thumbnail', [AdminController::class, 'updateCourseThumbnail'])->name('admin.courses.thumbnail');
     Route::post('/courses/{course}/toggle-visibility', [AdminController::class, 'toggleCourseVisibility'])->name('admin.courses.toggle-visibility');
+    Route::delete('/courses/{course}', [AdminController::class, 'destroyCourse'])->name('admin.courses.destroy');
 
     // Offer, Coupon, Flash Sale & 5 Package Management
     Route::get('/offers', [OfferController::class, 'index'])->name('admin.offers');

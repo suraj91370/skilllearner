@@ -139,8 +139,27 @@ class PortalDataService
         }
     }
 
+    /**
+     * Get Enrolled Courses dynamically from Database (Courses uploaded by Admin).
+     * If database courses exist, they are loaded with their uploaded thumbnails and details.
+     * Regular users see only visible courses; Super Admin sees all courses with visibility flags.
+     */
     public static function getEnrolledCourses(bool $onlyVisible = true): array
     {
+        // 1. Primary: Load 100% dynamic courses from Database (What admin uploaded/manages)
+        if (class_exists(Course::class)) {
+            $dbQuery = Course::query();
+            if ($onlyVisible) {
+                $dbQuery->where('is_visible', true);
+            }
+            $dbCourses = $dbQuery->orderBy('id', 'asc')->get();
+
+            if ($dbCourses->isNotEmpty()) {
+                return $dbCourses->map(fn ($c) => self::formatCourseModel($c))->values()->all();
+            }
+        }
+
+        // 2. Fallback: Core 8 Catalog if database is completely empty (e.g. fresh environment)
         $courses = [
             [
                 'id' => 1,
@@ -150,6 +169,8 @@ class PortalDataService
                 'banner_tag' => 'Create Viral High-Ticket Reels in Canva',
                 'instructor' => 'Priya Sharma',
                 'instructor_avatar' => 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=100&auto=format&fit=crop&q=80',
+                'thumbnail' => null,
+                'thumbnail_url' => null,
                 'accent' => '#f59e0b',
                 'gradient' => 'linear-gradient(135deg, #0a1128 0%, #1e3a8a 60%, #030712 100%)',
                 'lessons' => 4,
@@ -173,6 +194,8 @@ class PortalDataService
                 'banner_tag' => 'Learn • Create • Inspire • Succeed',
                 'instructor' => 'Kunal Sharma',
                 'instructor_avatar' => 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=100&auto=format&fit=crop&q=80',
+                'thumbnail' => null,
+                'thumbnail_url' => null,
                 'accent' => '#06b6d4',
                 'gradient' => 'linear-gradient(135deg, #09090b 0%, #1e1b4b 50%, #4c1d95 100%)',
                 'lessons' => 4,
@@ -196,6 +219,8 @@ class PortalDataService
                 'banner_tag' => 'Learn • Engage • Convert • Grow',
                 'instructor' => 'Aman Rawat',
                 'instructor_avatar' => 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100&auto=format&fit=crop&q=80',
+                'thumbnail' => null,
+                'thumbnail_url' => null,
                 'accent' => '#10b981',
                 'gradient' => 'linear-gradient(135deg, #070d1e 0%, #0f172a 45%, #0e7490 100%)',
                 'lessons' => 4,
@@ -219,6 +244,8 @@ class PortalDataService
                 'banner_tag' => 'Channel Growth, Thumbnails & Monetization',
                 'instructor' => 'Rohan Sen',
                 'instructor_avatar' => 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=100&auto=format&fit=crop&q=80',
+                'thumbnail' => null,
+                'thumbnail_url' => null,
                 'accent' => '#ef4444',
                 'gradient' => 'linear-gradient(135deg, #180324 0%, #3b0764 50%, #701a75 100%)',
                 'lessons' => 4,
@@ -242,6 +269,8 @@ class PortalDataService
                 'banner_tag' => 'Camera Confidence, Hooks & Conversion Systems',
                 'instructor' => 'Vikram Malhotra',
                 'instructor_avatar' => 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=100&auto=format&fit=crop&q=80',
+                'thumbnail' => null,
+                'thumbnail_url' => null,
                 'accent' => '#8b5cf6',
                 'gradient' => 'linear-gradient(135deg, #050510 0%, #1e103a 50%, #311054 100%)',
                 'lessons' => 4,
@@ -265,6 +294,8 @@ class PortalDataService
                 'banner_tag' => 'Complete Smartphone Video Editing Masterclass',
                 'instructor' => 'Kunal Sharma',
                 'instructor_avatar' => 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=100&auto=format&fit=crop&q=80',
+                'thumbnail' => null,
+                'thumbnail_url' => null,
                 'accent' => '#0284c7',
                 'gradient' => 'linear-gradient(135deg, #020617 0%, #172554 60%, #1e3a8a 100%)',
                 'lessons' => 4,
@@ -288,6 +319,8 @@ class PortalDataService
                 'banner_tag' => 'High-Ticket Objection Handling & 1-Call Closing',
                 'instructor' => 'Aryan Verma',
                 'instructor_avatar' => 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=100&auto=format&fit=crop&q=80',
+                'thumbnail' => null,
+                'thumbnail_url' => null,
                 'accent' => '#d97706',
                 'gradient' => 'linear-gradient(135deg, #0c0a09 0%, #291505 50%, #7c2d12 100%)',
                 'lessons' => 4,
@@ -311,6 +344,8 @@ class PortalDataService
                 'banner_tag' => 'Influential Public Speaking & Rapport Building',
                 'instructor' => 'Pooja Singhal',
                 'instructor_avatar' => 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=100&auto=format&fit=crop&q=80',
+                'thumbnail' => null,
+                'thumbnail_url' => null,
                 'accent' => '#a855f7',
                 'gradient' => 'linear-gradient(135deg, #180324 0%, #4a044e 50%, #86198f 100%)',
                 'lessons' => 4,
@@ -328,54 +363,6 @@ class PortalDataService
             ],
         ];
 
-        // Also check if database has courses with is_visible condition
-        if (class_exists(Course::class)) {
-            $dbQuery = Course::query();
-            if ($onlyVisible) {
-                $dbQuery->where('is_visible', true);
-            }
-            $dbCourses = $dbQuery->get();
-            if ($dbCourses->isNotEmpty()) {
-                foreach ($dbCourses as $dbc) {
-                    // Check if already in array
-                    $exists = collect($courses)->firstWhere('slug', $dbc->slug);
-                    if ($exists) {
-                        // Update visibility from DB
-                        foreach ($courses as &$cRef) {
-                            if ($cRef['slug'] === $dbc->slug) {
-                                $cRef['is_visible'] = (bool) $dbc->is_visible;
-                                $cRef['id'] = $dbc->id;
-                            }
-                        }
-                    } else {
-                        $courses[] = [
-                            'id' => $dbc->id,
-                            'slug' => $dbc->slug,
-                            'title' => $dbc->title,
-                            'banner_title' => $dbc->banner_title ?: strtoupper($dbc->title),
-                            'banner_tag' => $dbc->banner_tag ?: 'Master this skill step-by-step',
-                            'instructor' => $dbc->instructor ?: 'SkillLearner Mentor',
-                            'instructor_avatar' => $dbc->instructor_avatar ?: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100',
-                            'accent' => $dbc->accent ?: '#0284c7',
-                            'gradient' => $dbc->gradient ?: 'linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%)',
-                            'lessons' => $dbc->lessons ?: 4,
-                            'duration' => $dbc->duration ?: '1h 30m',
-                            'category' => $dbc->category ?: 'Masterclass',
-                            'video_url' => 'https://www.youtube.com/watch?v=0VKDTph4Kqw',
-                            'embed_url' => 'https://www.youtube-nocookie.com/embed/0VKDTph4Kqw',
-                            'is_visible' => (bool) $dbc->is_visible,
-                            'lessons_list' => [
-                                ['id' => 1, 'title' => $dbc->title.' Intro', 'duration' => '12m 00s', 'video_url' => 'https://www.youtube.com/watch?v=0VKDTph4Kqw', 'embed_url' => 'https://www.youtube-nocookie.com/embed/0VKDTph4Kqw'],
-                                ['id' => 2, 'title' => $dbc->title.' Part 1', 'duration' => '15m 00s', 'video_url' => 'https://www.youtube.com/watch?v=ScMzIvxBSi4', 'embed_url' => 'https://www.youtube-nocookie.com/embed/ScMzIvxBSi4'],
-                                ['id' => 3, 'title' => $dbc->title.' Part 2', 'duration' => '18m 00s', 'video_url' => 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'embed_url' => 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ'],
-                                ['id' => 4, 'title' => $dbc->title.' Part 3', 'duration' => '20m 00s', 'video_url' => 'https://www.youtube.com/watch?v=0VKDTph4Kqw', 'embed_url' => 'https://www.youtube-nocookie.com/embed/0VKDTph4Kqw'],
-                            ],
-                        ];
-                    }
-                }
-            }
-        }
-
         if ($onlyVisible) {
             $courses = array_values(array_filter($courses, fn ($c) => ! empty($c['is_visible'])));
         }
@@ -384,17 +371,71 @@ class PortalDataService
     }
 
     /**
-     * Get a single course by slug with its lesson list for the player.
+     * Format an Eloquent Course model into a structured array with full thumbnail and lesson metadata.
+     */
+    public static function formatCourseModel(Course $c): array
+    {
+        $thumbnail = $c->thumbnail;
+        $thumbnailUrl = null;
+        if (! empty($thumbnail)) {
+            $thumbnailUrl = str_starts_with($thumbnail, 'http') ? $thumbnail : asset($thumbnail);
+        }
+
+        $videoUrl = $c->video_url ?: 'https://www.youtube.com/watch?v=0VKDTph4Kqw';
+        $embedUrl = $c->embed_url ?: 'https://www.youtube-nocookie.com/embed/0VKDTph4Kqw';
+
+        $lessonPrefix = $c->slug === 'reel-mastery-by-canva' ? 'Reels Mastery' : $c->title;
+
+        return [
+            'id' => $c->id,
+            'slug' => $c->slug,
+            'title' => $c->title,
+            'banner_title' => $c->banner_title ?: strtoupper($c->title),
+            'banner_tag' => $c->banner_tag ?: 'Master this skill step-by-step',
+            'instructor' => $c->instructor ?: 'SkillLearner Mentor',
+            'instructor_avatar' => $c->instructor_avatar ?: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=100&auto=format&fit=crop&q=80',
+            'thumbnail' => $thumbnail,
+            'thumbnail_url' => $thumbnailUrl,
+            'accent' => $c->accent ?: '#1877f2',
+            'gradient' => $c->gradient ?: 'linear-gradient(135deg, #0a1128 0%, #1e3a8a 60%, #030712 100%)',
+            'lessons' => (int) ($c->lessons ?: 4),
+            'duration' => $c->duration ?: '1h 30m',
+            'category' => $c->category ?: 'Masterclass',
+            'video_url' => $videoUrl,
+            'embed_url' => $embedUrl,
+            'is_visible' => (bool) $c->is_visible,
+            'lessons_list' => [
+                ['id' => 1, 'title' => $lessonPrefix.' Intro', 'duration' => '12m 45s', 'video_url' => $videoUrl, 'embed_url' => $embedUrl],
+                ['id' => 2, 'title' => $lessonPrefix.' Part 1', 'duration' => '16m 20s', 'video_url' => 'https://www.youtube.com/watch?v=ScMzIvxBSi4', 'embed_url' => 'https://www.youtube-nocookie.com/embed/ScMzIvxBSi4'],
+                ['id' => 3, 'title' => $lessonPrefix.' Part 2', 'duration' => '19m 50s', 'video_url' => 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'embed_url' => 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ'],
+                ['id' => 4, 'title' => $lessonPrefix.' Part 3', 'duration' => '24m 10s', 'video_url' => $videoUrl, 'embed_url' => $embedUrl],
+            ],
+        ];
+    }
+
+    /**
+     * Get a single course dynamically by slug with its lesson list for the player.
      */
     public static function getCourseBySlug(string $slug, bool $onlyVisible = false): array
     {
+        if (class_exists(Course::class)) {
+            $dbQuery = Course::where('slug', $slug);
+            if ($onlyVisible) {
+                $dbQuery->where('is_visible', true);
+            }
+            $courseModel = $dbQuery->first();
+            if ($courseModel) {
+                return self::formatCourseModel($courseModel);
+            }
+        }
+
         $all = self::getEnrolledCourses(false);
         $course = collect($all)->firstWhere('slug', $slug);
 
-        if (! $course) {
+        if (! $course && ! empty($all)) {
             $course = $all[0];
         }
 
-        return $course;
+        return $course ?: [];
     }
 }

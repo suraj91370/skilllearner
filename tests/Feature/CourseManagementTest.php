@@ -154,4 +154,78 @@ class CourseManagementTest extends TestCase
         $response->assertSee('Prev');
         $response->assertSee('Next');
     }
+
+    public function test_super_admin_can_update_course_thumbnail(): void
+    {
+        $course = Course::firstOrCreate(
+            ['slug' => 'test-thumbnail-course'],
+            [
+                'title' => 'Test Thumbnail Course',
+                'category' => 'Design',
+                'lessons' => 5,
+                'duration' => '1h 00m',
+                'is_visible' => true,
+            ]
+        );
+
+        $newThumbUrl = 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800';
+
+        $response = $this->actingAs($this->superAdmin)
+            ->withSession(['user' => ['role' => 'super_admin', 'name' => 'Alex Rivera']])
+            ->post("/admin/courses/{$course->id}/thumbnail", [
+                'thumbnail_url' => $newThumbUrl,
+            ]);
+
+        $response->assertSessionHas('success');
+        $this->assertEquals($newThumbUrl, $course->fresh()->thumbnail);
+
+        // Check regular user at /my-courses renders the custom thumbnail image
+        $studentResponse = $this->actingAs($this->regularUser)
+            ->withSession(['user' => ['role' => 'user', 'name' => 'Vansh Tandon']])
+            ->get('/my-courses');
+
+        $studentResponse->assertStatus(200);
+        $studentResponse->assertSee($newThumbUrl);
+
+        // Cleanup
+        $course->delete();
+    }
+
+    public function test_super_admin_can_upload_new_course_and_it_appears_dynamically_in_my_courses(): void
+    {
+        $uniqueSlug = 'dynamic-ai-course-'.time();
+        $courseData = [
+            'title' => 'Dynamic AI Masterclass 2026',
+            'slug' => $uniqueSlug,
+            'category' => 'Artificial Intelligence',
+            'instructor' => 'AI Mentor',
+            'lessons' => 8,
+            'duration' => '2h 15m',
+            'video_url' => 'https://www.youtube.com/watch?v=0VKDTph4Kqw',
+            'thumbnail_url' => 'https://images.unsplash.com/photo-1677442136019-21780efad99a?w=800',
+            'is_visible' => 1,
+        ];
+
+        $response = $this->actingAs($this->superAdmin)
+            ->withSession(['user' => ['role' => 'super_admin', 'name' => 'Alex Rivera']])
+            ->post('/admin/courses', $courseData);
+
+        $response->assertSessionHas('success');
+
+        $course = Course::where('slug', $uniqueSlug)->first();
+        $this->assertNotNull($course);
+        $this->assertEquals('Dynamic AI Masterclass 2026', $course->title);
+
+        // Check it appears dynamically on /my-courses
+        $studentResponse = $this->actingAs($this->regularUser)
+            ->withSession(['user' => ['role' => 'user', 'name' => 'Vansh Tandon']])
+            ->get('/my-courses');
+
+        $studentResponse->assertStatus(200);
+        $studentResponse->assertSee('Dynamic AI Masterclass 2026');
+        $studentResponse->assertSee($uniqueSlug);
+
+        // Cleanup
+        $course->delete();
+    }
 }
