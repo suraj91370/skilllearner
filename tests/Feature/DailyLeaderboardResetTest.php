@@ -108,19 +108,18 @@ class DailyLeaderboardResetTest extends TestCase
     {
         $timezone = 'Asia/Kolkata';
         $todayNow = Carbon::now($timezone);
+        $uniq = uniqid();
 
-        $todayUser = User::firstOrCreate(
-            ['email' => 'today_earner_fresh@skilllearner.com'],
-            [
-                'name' => 'Fresh Today Earner',
-                'password' => bcrypt('password'),
-                'role' => 'user',
-                'affiliate_id' => 'SL-TODAY-77',
-                'active_package' => 'Infinity Package',
-                'today_earning' => 5500.00,
-                'total_earning' => 5500.00,
-            ]
-        );
+        $todayUser = User::create([
+            'name' => 'Fresh Today Earner '.$uniq,
+            'email' => 'today_earner_'.$uniq.'@skilllearner.com',
+            'password' => bcrypt('password'),
+            'role' => 'user',
+            'affiliate_id' => 'SL-TODAY-'.rand(1000, 9999),
+            'active_package' => 'Infinity Package',
+            'today_earning' => 5500.00,
+            'total_earning' => 5500.00,
+        ]);
 
         // Add a credited commission TODAY
         Commission::create([
@@ -137,7 +136,7 @@ class DailyLeaderboardResetTest extends TestCase
         $response->assertStatus(200);
 
         $dailyData = $response->viewData('dailyLeaderboard');
-        $found = collect($dailyData)->firstWhere('name', 'Fresh Today Earner');
+        $found = collect($dailyData)->firstWhere('name', 'Fresh Today Earner '.$uniq);
 
         $this->assertNotNull($found, 'User who earned today after 12:00 AM IST must appear on Today leaderboard');
         $this->assertEquals(5500.00, $found['earnings']);
