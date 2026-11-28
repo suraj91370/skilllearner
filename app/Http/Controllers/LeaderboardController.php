@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Commission;
 use App\Models\User;
+use App\Services\CommissionService;
 use App\Services\PortalDataService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -32,6 +33,7 @@ class LeaderboardController extends Controller
      * Get 100% dynamic Top 10 leaderboard rankings from the database.
      * Queries real database users & commissions. No static arrays.
      * Pure all-time affiliate earnings; industry_revenue is excluded.
+     * Resets automatically to 0 at 12:00 AM IST (Indian Standard Time).
      *
      * @param  string  $timeframe  'today' | '7days' | '30days' | 'alltime'
      */
@@ -40,8 +42,13 @@ class LeaderboardController extends Controller
         $timezone = 'Asia/Kolkata';
         $nowIst = Carbon::now($timezone);
 
+        // Ensure midnight 12:00 AM IST reset check has run
+        CommissionService::resetDailyEarningsIfNewDay();
+
+        $todayStart = (clone $nowIst)->startOfDay();
+
         $startDate = match ($timeframe) {
-            'today' => (clone $nowIst)->startOfDay(),
+            'today' => $todayStart,
             '7days' => (clone $nowIst)->subDays(6)->startOfDay(),
             '30days' => (clone $nowIst)->subDays(29)->startOfDay(),
             default => null,
@@ -58,21 +65,35 @@ class LeaderboardController extends Controller
             ->pluck('total', 'user_id');
 
         // Fetch users dynamically from database - PURE total_earning, NO industry_revenue!
-        $users = User::select(['id', 'name', 'avatar', 'today_earning', 'weekly_earning', 'monthly_earning', 'total_earning'])->get();
+        $users = User::select(['id', 'name', 'avatar', 'today_earning', 'weekly_earning', 'monthly_earning', 'total_earning', 'updated_at'])->get();
 
         $ranked = [];
         $currentAuthId = auth()->id() ?? session('user.id');
 
         foreach ($users as $user) {
-            $colVal = match ($timeframe) {
-                'today' => (float) ($user->today_earning ?? 0),
-                '7days' => (float) ($user->weekly_earning ?? 0),
-                '30days' => (float) ($user->monthly_earning ?? 0),
-                default => (float) ($user->total_earning ?? 0),
-            };
+            if ($timeframe === 'today') {
+                // TODAY LEADERBOARD: Must strictly be today's commission earned after 12:00 AM IST
+                $commVal = (float) ($commissionSums[$user->id] ?? 0);
 
-            $commVal = (float) ($commissionSums[$user->id] ?? 0);
-            $earnings = max($colVal, $commVal);
+                // Only consider today_earning column if user was actually updated today after 12:00:00 AM IST
+                $updatedToday = $user->updated_at && Carbon::parse($user->updated_at)->timezone($timezone)->gte($todayStart);
+                $dbVal = $updatedToday ? (float) ($user->today_earning ?? 0) : 0.0;
+
+                $earnings = max($commVal, $dbVal);
+            } elseif ($timeframe === '7days') {
+                $colVal = (float) ($user->weekly_earning ?? 0);
+                $commVal = (float) ($commissionSums[$user->id] ?? 0);
+                $earnings = max($colVal, $commVal);
+            } elseif ($timeframe === '30days') {
+                $colVal = (float) ($user->monthly_earning ?? 0);
+                $commVal = (float) ($commissionSums[$user->id] ?? 0);
+                $earnings = max($colVal, $commVal);
+            } else {
+                // ALL TIME: PURE total_earning, NO industry_revenue!
+                $colVal = (float) ($user->total_earning ?? 0);
+                $commVal = (float) ($commissionSums[$user->id] ?? 0);
+                $earnings = max($colVal, $commVal);
+            }
 
             if ($earnings > 0) {
                 $avatar = $user->avatar;

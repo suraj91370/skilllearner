@@ -38,6 +38,24 @@ class PortalDataService
 
     public static function ensureUserSession(): void
     {
+        $timezone = 'Asia/Kolkata';
+        $currentIstDate = Carbon::now($timezone)->format('Y-m-d');
+
+        // Automatic 12:00 AM IST midnight reset check
+        if (class_exists(CommissionService::class)) {
+            CommissionService::resetDailyEarningsIfNewDay();
+        }
+
+        // If session is from a previous day, zero out today's earning
+        if (session('user_session_ist_date') !== $currentIstDate) {
+            if (session()->has('user')) {
+                $sessionUser = session('user');
+                $sessionUser['today_earning'] = 0.00;
+                session(['user' => $sessionUser]);
+            }
+            session(['user_session_ist_date' => $currentIstDate]);
+        }
+
         if (Auth::check()) {
             /** @var User $user */
             $user = Auth::user();

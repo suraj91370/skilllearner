@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Commission;
+use App\Models\Setting;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
@@ -548,6 +549,53 @@ class CommissionService
             'passive' => $passive,
             'industry_revenue' => (float) ($user->industry_revenue ?? 0.00),
         ];
+    }
+
+    /**
+     * Automatically reset all users' daily earnings and leaderboard at 12:00 AM IST (midnight).
+     * If a new day has arrived in Indian Standard Time (Asia/Kolkata), this zeroes out stale
+     * today_earning values in the database so that users do not see previous day's rankings.
+     *
+     * @param  bool  $force  Force reset regardless of setting check
+     * @return int Number of users updated
+     */
+    public static function resetDailyEarningsIfNewDay(bool $force = false): int
+    {
+        $timezone = 'Asia/Kolkata';
+        $todayIstDate = Carbon::now($timezone)->format('Y-m-d');
+        $lastResetDate = Setting::get('last_daily_earning_reset_date');
+
+        if (! $force && $lastResetDate === $todayIstDate) {
+            return 0;
+        }
+
+        $todayStart = Carbon::now($timezone)->startOfDay();
+
+        // 1. Any user whose updated_at is prior to 12:00:00 AM IST today has yesterday's today_earning
+        $count = User::where('today_earning', '>', 0)
+            ->where('updated_at', '<', $todayStart)
+            ->update(['today_earning' => 0.00]);
+
+        // 2. Fetch all users who have commissions credited TODAY (after 12:00:00 AM IST)
+        $todayCommissions = Commission::where('status', 'Credited')
+            ->where('created_at', '>=', $todayStart)
+            ->selectRaw('user_id, SUM(amount) as total')
+            ->groupBy('user_id')
+            ->pluck('total', 'user_id');
+
+        // 3. For any user whose today_earning doesn't match today's real commissions, sync it
+        $usersWithTodayEarning = User::where('today_earning', '>', 0)->pluck('today_earning', 'id');
+        foreach ($usersWithTodayEarning as $userId => $currentToday) {
+            $realToday = (float) ($todayCommissions[$userId] ?? 0.00);
+            if ((float) $currentToday !== $realToday) {
+                User::where('id', $userId)->update(['today_earning' => $realToday]);
+                $count++;
+            }
+        }
+
+        Setting::set('last_daily_earning_reset_date', $todayIstDate);
+
+        return $count;
     }
 
     /**
