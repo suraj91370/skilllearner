@@ -182,6 +182,16 @@
                 <span class="sidebar-item-badge-pill" style="background: rgba(2, 132, 199, 0.15); color: #0284c7;">Meeting</span>
             </a>
 
+            <!-- Tour Qualifications & Poster Upload (Super Admin & Admin) -->
+            <a href="{{ url('/admin/qualifications') }}" class="sidebar-item {{ $currentActive === 'admin-qualifications' ? 'active' : '' }}">
+                <svg class="side-icon" width="18" height="18" style="width: 18px; height: 18px; min-width: 18px; max-width: 18px; flex-shrink: 0;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="8" r="7"></circle>
+                    <polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"></polyline>
+                </svg>
+                <span>Qualifications</span>
+                <span class="sidebar-item-badge-pill" style="background: rgba(16, 185, 129, 0.15); color: #059669;">Posters</span>
+            </a>
+
             @if ($isSuperAdmin)
                 <div class="sidebar-section-label" style="display: flex; align-items: center; justify-content: space-between; margin-top: 14px; color: #7c3aed;">
                     <span>Super Admin Controls</span>

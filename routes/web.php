@@ -984,6 +984,7 @@ Route::get('/my-payout', [PayoutController::class, 'index'])->name('portal.payou
 Route::post('/payout-request', [PayoutController::class, 'requestPayout'])->name('portal.payout-request');
 Route::get('/leaderboard', [LeaderboardController::class, 'index'])->name('portal.leaderboard');
 Route::get('/qualification', [QualificationController::class, 'index'])->name('portal.qualification');
+Route::get('/qualification/{qualification}/download', [QualificationController::class, 'download'])->name('portal.qualification.download');
 Route::get('/orders/{order}/invoice', [AdminController::class, 'downloadInvoice'])->name('orders.invoice');
 Route::get('/blogs', [ContentManagementController::class, 'publicBlogs'])->name('blogs.index');
 Route::get('/blogs/{slug}', [ContentManagementController::class, 'publicBlogShow'])->name('blogs.show');
@@ -1088,6 +1089,13 @@ Route::middleware(['role:admin,super_admin'])->prefix('admin')->group(function (
     Route::put('/webinars/{webinar}', [WebinarController::class, 'update'])->name('admin.webinars.update');
     Route::post('/webinars/{webinar}/toggle-status', [WebinarController::class, 'toggleStatus'])->name('admin.webinars.toggle-status');
     Route::delete('/webinars/{webinar}', [WebinarController::class, 'destroy'])->name('admin.webinars.destroy');
+
+    // Qualification Contests & Posters Management (Upload & Manage)
+    Route::get('/qualifications', [QualificationController::class, 'adminIndex'])->name('admin.qualifications');
+    Route::post('/qualifications', [QualificationController::class, 'store'])->name('admin.qualifications.store');
+    Route::put('/qualifications/{qualification}', [QualificationController::class, 'update'])->name('admin.qualifications.update');
+    Route::post('/qualifications/{qualification}/toggle-status', [QualificationController::class, 'toggleStatus'])->name('admin.qualifications.toggle-status');
+    Route::delete('/qualifications/{qualification}', [QualificationController::class, 'destroy'])->name('admin.qualifications.destroy');
 });
 
 // Super Admin Only System Settings, Video Management & RBAC
