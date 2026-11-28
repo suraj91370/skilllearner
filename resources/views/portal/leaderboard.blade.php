@@ -15,7 +15,7 @@
         <!-- Right Content Area -->
         <main class="portal-content-area">
             <!-- Header Section -->
-            <div class="portal-greeting-row" style="margin-bottom: 1.5rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+            {{-- <div class="portal-greeting-row" style="margin-bottom: 1.5rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
                 <div>
                     <h2 class="welcome-heading" style="font-size: 1.85rem; font-weight: 800; color: #0f172a; margin: 0; letter-spacing: -0.5px;">
                         🏆 Affiliate Leaderboard
@@ -29,7 +29,7 @@
                         👥 Team Leaderboard
                     </a>
                 </div>
-            </div>
+            </div> --}}
 
             @php
                 $boards = [

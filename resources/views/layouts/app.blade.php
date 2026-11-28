@@ -1295,6 +1295,16 @@
                         <span class="mob-badge-pill" style="background: rgba(2, 132, 199, 0.15); color: #0284c7;">Meeting</span>
                     </a>
 
+                    <!-- 13. Qualification Contests & Posters -->
+                    <a href="{{ url('/admin/qualifications') }}" class="mobile-portal-link {{ request()->is('admin/qualifications*') ? 'active' : '' }}">
+                        <svg class="mob-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="8" r="7"></circle>
+                            <polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"></polyline>
+                        </svg>
+                        <span>Qualifications</span>
+                        <span class="mob-badge-pill" style="background: rgba(16, 185, 129, 0.15); color: #059669;">Posters</span>
+                    </a>
+
                     @if ($drawerIsSuper)
                         <!-- 8. Course Option (Super Admin ONLY) -->
                         <a href="{{ url('/admin/courses') }}" class="mobile-portal-link {{ request()->is('admin/courses*') ? 'active' : '' }}">
