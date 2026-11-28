@@ -55,9 +55,14 @@
 
                     <div class="lb-theme-board">
                         <!-- Board Header -->
-                        <div class="lb-board-header">
+                        <div class="lb-board-header" style="display: flex; align-items: center; justify-content: space-between;">
                             {{-- <span class="lb-board-icon">{{ $board['icon'] }}</span> --}}
                             <h3 class="lb-board-title">{{ $board['title'] }}</h3>
+                            @if($bKey === 'today')
+                                <span style="font-size: 0.72rem; color: #94a3b8; font-weight: 700; background: rgba(148, 163, 184, 0.12); padding: 3px 8px; border-radius: 12px; display: inline-flex; align-items: center; gap: 4px;">
+                                    <span>⏰ Resets 12:00 AM IST</span>
+                                </span>
+                            @endif
                         </div>
 
                         @if($count === 0)
@@ -670,6 +675,26 @@
         } else {
             animateLeaderboardCounters();
         }
+
+        // Auto-refresh when 12:00 AM IST arrives so today's leaderboard updates to 0 instantly
+        (function scheduleMidnightReload() {
+            try {
+                const now = new Date();
+                const utc = now.getTime() + (now.getTimezoneOffset() * 60000);
+                const istNow = new Date(utc + (3600000 * 5.5));
+
+                const nextMidnightIst = new Date(istNow);
+                nextMidnightIst.setDate(nextMidnightIst.getDate() + 1);
+                nextMidnightIst.setHours(0, 0, 5, 0);
+
+                const msUntilMidnight = nextMidnightIst.getTime() - istNow.getTime();
+                if (msUntilMidnight > 0 && msUntilMidnight < 86400000) {
+                    setTimeout(function() {
+                        window.location.reload();
+                    }, msUntilMidnight);
+                }
+            } catch (e) {}
+        })();
     })();
 </script>
 @endpush

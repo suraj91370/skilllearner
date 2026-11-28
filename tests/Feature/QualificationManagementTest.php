@@ -130,8 +130,10 @@ class QualificationManagementTest extends TestCase
 
     public function test_super_admin_can_toggle_qualification_visibility(): void
     {
+        $uniqueTitle = 'Toggle Visibility Test Tour '.uniqid();
+
         $qualification = Qualification::create([
-            'title' => 'Toggle Visibility Test Tour',
+            'title' => $uniqueTitle,
             'badge' => '🏖️ TEST TOUR',
             'is_active' => true,
         ]);
@@ -150,7 +152,7 @@ class QualificationManagementTest extends TestCase
             ->get('/qualification');
 
         $studentResponse->assertStatus(200);
-        $studentResponse->assertDontSee('Toggle Visibility Test Tour');
+        $studentResponse->assertDontSee($uniqueTitle);
 
         // Toggle back to active (true)
         $this->actingAs($this->superAdmin)
