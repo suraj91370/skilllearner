@@ -29,6 +29,13 @@
                 </div>
             @endif
 
+            @if($errors->any())
+                <div class="profile-alert error">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+                    <span>{{ $errors->first() }}</span>
+                </div>
+            @endif
+
             <div class="profile-layout-grid">
                 <!-- ==========================================
                      1. LEFT OVERVIEW CARD (Exact to Screenshot)
@@ -201,10 +208,20 @@
                                 <input type="text" name="phone" class="profile-input" value="{{ session('user.phone', '8318373108') }}">
                             </div>
 
-                            <!-- Email ID -->
+                            <!-- Email ID (Editable by Super Admin ONLY) -->
+                            @php
+                                $profileIsSuperAdmin = (Auth::user()?->role === 'super_admin') || (session('user.role') === 'super_admin');
+                            @endphp
                             <div class="profile-form-group">
                                 <label class="profile-form-label">Email ID</label>
-                                <input type="email" class="profile-input profile-input-readonly" value="{{ session('user.email', 'adarah242@gmail.com') }}" readonly>
+                                @if($profileIsSuperAdmin)
+                                    <input type="email" name="email" class="profile-input" value="{{ old('email', Auth::user()?->email ?? session('user.email', '')) }}" required>
+                                    <div style="font-size: 0.74rem; color: #059669; font-weight: 700; margin-top: 4px;">
+                                        👑 Super Admin sirf valid Email ID par apni Email change kar sakta hai.
+                                    </div>
+                                @else
+                                    <input type="email" class="profile-input profile-input-readonly" value="{{ session('user.email', Auth::user()?->email ?? '') }}" readonly>
+                                @endif
                             </div>
 
                             <!-- Instagram Username -->

@@ -171,6 +171,7 @@
                             Username or email <span style="color: #ef4444;">*</span>
                         </label>
                         <input type="text" name="username" id="loginUsernameInput" required class="clean-form-input" placeholder="your@gmail.com" value="{{ old('username', '') }}" autocomplete="username">
+                        <div id="loginIdentifierFeedback" style="font-size: 0.78rem; font-weight: 700; margin-top: 5px; display: none;"></div>
                     </div>
 
                     <!-- Password with Eye Toggle -->
@@ -499,6 +500,76 @@
             `;
         }
     }
+
+    function validateLoginIdentifierValue(raw) {
+        const val = (raw || '').trim();
+        if (!val) return { valid: false, message: 'Email ya mobile number dalein.' };
+        const upper = val.toUpperCase();
+        if (upper.startsWith('SL-') || upper.startsWith('SKL-')) {
+            return { valid: true, message: '' };
+        }
+        if (val.includes('@')) {
+            const email = val.toLowerCase();
+            if (email.includes('..') || !/^[a-z0-9](?:[a-z0-9._%+\-]*[a-z0-9])?@[a-z0-9](?:[a-z0-9\-]*(?:\.[a-z0-9\-]+)+)$/i.test(email)) {
+                return { valid: false, message: '⚠️ Valid Email Address dalein.' };
+            }
+            const domain = email.split('@')[1] || '';
+            const tld = domain.split('.').pop() || '';
+            const blockedTlds = ['invalid', 'local', 'localhost', 'test', 'example', 'arpa', 'con', 'comm', 'cmo', 'ocm', 'gmial'];
+            const typos = ['gamil.com', 'gmial.com', 'gmal.com', 'gmaill.com', 'gnail.com', 'gmail.con', 'gmail.co', 'yaho.com', 'yahooo.com', 'outlok.com', 'hotmal.com'];
+            if (!/^[a-z]{2,15}$/i.test(tld) || blockedTlds.includes(tld) || typos.includes(domain)) {
+                return { valid: false, message: '⚠️ Email domain valid nahi hai. Kripya sahi Email ID dalein.' };
+            }
+            return { valid: true, message: '' };
+        }
+        if (/^[\d+\s\-\(\)\.]+$/.test(val)) {
+            const compact = val.replace(/[\s\-\(\)\.]+/g, '');
+            let tenDigit = null;
+            if (compact.startsWith('+91')) tenDigit = compact.slice(3);
+            else if (!compact.startsWith('+') && compact.length === 12 && compact.startsWith('91')) tenDigit = compact.slice(2);
+            else if (!compact.startsWith('+') && compact.length === 11 && compact.startsWith('0')) tenDigit = compact.slice(1);
+            else if (!compact.startsWith('+') && compact.length === 10) tenDigit = compact;
+
+            const dummy = ['0000000000','1111111111','2222222222','3333333333','4444444444','5555555555','6666666666','7777777777','8888888888','9999999999','1234567890','0123456789'];
+            const ok = tenDigit !== null ? (/^[6-9]\d{9}$/.test(tenDigit) && !dummy.includes(tenDigit)) : (compact.startsWith('+') && /^\+[1-9]\d{9,14}$/.test(compact));
+            return ok ? { valid: true, message: '' } : { valid: false, message: '⚠️ Valid 10-digit mobile number dalein.' };
+        }
+        return { valid: false, message: '⚠️ Valid Email ID, Mobile Number, ya Affiliate ID (SL-/SKL-) dalein.' };
+    }
+
+    document.addEventListener('DOMContentLoaded', function() {
+        const loginForm = document.getElementById('loginForm');
+        const userInp = document.getElementById('loginUsernameInput');
+        const fb = document.getElementById('loginIdentifierFeedback');
+        if (!loginForm || !userInp || !fb) return;
+
+        userInp.addEventListener('input', function() {
+            const v = userInp.value.trim();
+            if (!v) {
+                fb.style.display = 'none';
+                userInp.style.borderColor = '';
+                return;
+            }
+            const res = validateLoginIdentifierValue(v);
+            fb.style.display = res.valid ? 'none' : 'block';
+            fb.style.color = '#dc2626';
+            fb.innerText = res.message;
+            userInp.style.borderColor = res.valid ? '#10b981' : '#ef4444';
+        });
+
+        loginForm.addEventListener('submit', function(e) {
+            const res = validateLoginIdentifierValue(userInp.value);
+            if (!res.valid) {
+                e.preventDefault();
+                fb.style.display = 'block';
+                fb.style.color = '#dc2626';
+                fb.innerText = res.message;
+                userInp.style.borderColor = '#ef4444';
+                userInp.focus();
+                return false;
+            }
+        });
+    });
 </script>
 @endpush
 @endsection

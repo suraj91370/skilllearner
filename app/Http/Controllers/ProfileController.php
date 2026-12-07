@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\User;
+use App\Services\ContactValidationService;
 use App\Services\PortalDataService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -67,16 +69,45 @@ class ProfileController extends Controller
 
         $validated = $request->validate([
             'name' => 'required|string|max:255',
-            'phone' => 'nullable|string|max:20',
+            'phone' => 'nullable|string|max:25',
+            'email' => 'nullable|string|max:255',
             'instagram' => 'nullable|string|max:100',
             'avatar' => 'nullable|image|max:2048',
         ]);
 
         $user = Auth::user();
+        $sessionUser = session('user', []);
+
+        if (! empty(trim((string) ($validated['phone'] ?? '')))) {
+            $phoneCheck = ContactValidationService::validatePhone($validated['phone']);
+            if (! $phoneCheck['valid']) {
+                return back()->withInput()->withErrors(['phone' => $phoneCheck['message']])->with('error', $phoneCheck['message']);
+            }
+            $validated['phone'] = $phoneCheck['normalized'];
+        }
+
+        $updatedEmail = null;
+        $isSuperAdmin = ($user?->role === 'super_admin') || (($sessionUser['role'] ?? '') === 'super_admin');
+        if ($isSuperAdmin && ! empty(trim((string) ($validated['email'] ?? '')))) {
+            $emailCheck = ContactValidationService::validateEmail($validated['email']);
+            if (! $emailCheck['valid']) {
+                return back()->withInput()->withErrors(['email' => $emailCheck['message']])->with('error', $emailCheck['message']);
+            }
+            $candidateEmail = $emailCheck['normalized'];
+            if ($user && User::where('email', $candidateEmail)->where('id', '!=', $user->id)->exists()) {
+                return back()->withInput()->with('error', "Email ID '{$candidateEmail}' kisi doosre account me already registered hai.");
+            }
+            $updatedEmail = $candidateEmail;
+        }
+
         if ($user) {
             $user->name = $validated['name'];
             if (! empty($validated['phone'])) {
                 $user->phone = $validated['phone'];
+            }
+            if ($updatedEmail !== null) {
+                $user->email = $updatedEmail;
+                $user->email_verified_at = now();
             }
             if ($request->hasFile('avatar')) {
                 $path = $request->file('avatar')->store('avatars', 'public');
@@ -90,10 +121,12 @@ class ProfileController extends Controller
             $user->save();
         }
 
-        $sessionUser = session('user', []);
         $sessionUser['name'] = $validated['name'];
         if (! empty($validated['phone'])) {
             $sessionUser['phone'] = $validated['phone'];
+        }
+        if ($updatedEmail !== null) {
+            $sessionUser['email'] = $updatedEmail;
         }
         if (isset($validated['instagram'])) {
             $sessionUser['instagram'] = $validated['instagram'];

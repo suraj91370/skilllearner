@@ -140,7 +140,7 @@
                                     <div style="padding: 1.8rem; display: flex; flex-direction: column; justify-content: space-between;">
                                         <div>
                                             <!-- Top Status & Deadline -->
-                                            <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.8rem; flex-wrap: wrap; gap: 0.5rem;">
+                                            {{-- <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.8rem; flex-wrap: wrap; gap: 0.5rem;">
                                                 <span style="font-size: 0.78rem; color: #05B396; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; display: inline-flex; align-items: center; gap: 4px;">
                                                     <span style="font-size: 0.9rem;">🏆</span> OFFICIAL SPONSORED TOUR
                                                 </span>
@@ -149,7 +149,7 @@
                                                         📅 Deadline: {{ $q->deadline_formatted }}
                                                     </span>
                                                 </div>
-                                            </div>
+                                            </div> --}}
 
                                             <!-- Main Title -->
                                             <h4 style="font-size: 1.45rem; color: #0f172a; font-weight: 800; margin: 0 0 6px; line-height: 1.3;">

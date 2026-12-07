@@ -17,6 +17,7 @@ use App\Models\UserCourse;
 use App\Services\BackupService;
 use App\Services\CashfreeService;
 use App\Services\CommissionService;
+use App\Services\ContactValidationService;
 use App\Services\EmailNotificationService;
 use App\Services\PackageService;
 use App\Services\PortalDataService;
@@ -352,6 +353,80 @@ class AdminController extends Controller
         );
 
         return back()->with('success', "🔑 Password for '{$user->name}' has been successfully reset to: {$newPassword}");
+    }
+
+    /**
+     * Update user's email address (and optional phone) — Super Admin ONLY.
+     */
+    public function updateUserEmail(Request $request, User $user): RedirectResponse
+    {
+        $currentUser = Auth::user();
+        $currentRole = $currentUser?->role ?? session('user.role', 'user');
+
+        if ($currentRole !== 'super_admin') {
+            return back()->with('error', 'Only Super Admin can change user email IDs.');
+        }
+
+        $validated = $request->validate([
+            'email' => ['required', 'string', 'max:255'],
+            'phone' => ['nullable', 'string', 'max:25'],
+        ]);
+
+        $emailCheck = ContactValidationService::validateEmail($validated['email']);
+        if (! $emailCheck['valid']) {
+            return back()->withErrors(['email' => $emailCheck['message']])->with('error', $emailCheck['message']);
+        }
+
+        $newEmail = $emailCheck['normalized'];
+
+        if (User::where('email', $newEmail)->where('id', '!=', $user->id)->exists()) {
+            return back()->with('error', "Email ID '{$newEmail}' kisi doosre account ke sath pehle se registered hai.");
+        }
+
+        $updateData = [
+            'email' => $newEmail,
+            'email_verified_at' => now(),
+        ];
+
+        $newPhone = null;
+        if (! empty(trim((string) ($validated['phone'] ?? '')))) {
+            $phoneCheck = ContactValidationService::validatePhone($validated['phone']);
+            if (! $phoneCheck['valid']) {
+                return back()->withErrors(['phone' => $phoneCheck['message']])->with('error', $phoneCheck['message']);
+            }
+            $newPhone = $phoneCheck['normalized'];
+            $updateData['phone'] = $newPhone;
+        }
+
+        $oldEmail = $user->email;
+        $user->update($updateData);
+
+        if (! empty($oldEmail) && $oldEmail !== $newEmail) {
+            Order::where('user_id', $user->id)
+                ->where('buyer_email', $oldEmail)
+                ->update(['buyer_email' => $newEmail]);
+        }
+
+        if ($currentUser && $currentUser->id === $user->id && session()->has('user')) {
+            session(['user.email' => $newEmail]);
+            if ($newPhone !== null) {
+                session(['user.phone' => $newPhone]);
+            }
+        }
+
+        ActivityLog::record(
+            'USER_EMAIL_UPDATED',
+            'users',
+            "Super Admin updated email for '{$user->name}' from '{$oldEmail}' to '{$newEmail}'",
+            [
+                'target_user_id' => $user->id,
+                'old_email' => $oldEmail,
+                'new_email' => $newEmail,
+            ],
+            $request
+        );
+
+        return back()->with('success', "✉️ Email ID for '{$user->name}' successfully updated to: {$newEmail}");
     }
 
     /**
