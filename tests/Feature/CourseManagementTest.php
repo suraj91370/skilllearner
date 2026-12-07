@@ -4,7 +4,9 @@ namespace Tests\Feature;
 
 use App\Models\Course;
 use App\Models\User;
+use App\Models\Video;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class CourseManagementTest extends TestCase
@@ -81,125 +83,157 @@ class CourseManagementTest extends TestCase
         );
         $course->update(['is_visible' => true]);
 
-        // 1. Toggle to Hidden (false)
-        $response = $this->actingAs($this->superAdmin)
-            ->withSession(['user' => ['role' => 'super_admin', 'name' => 'Alex Rivera']])
-            ->postJson("/admin/courses/{$course->id}/toggle-visibility");
+        try {
+            // 1. Toggle to Hidden (false)
+            $response = $this->actingAs($this->superAdmin)
+                ->withSession(['user' => ['role' => 'super_admin', 'name' => 'Alex Rivera']])
+                ->postJson("/admin/courses/{$course->id}/toggle-visibility");
 
-        $response->assertStatus(200);
-        $response->assertJson([
-            'success' => true,
-            'is_visible' => false,
-        ]);
+            $response->assertStatus(200);
+            $response->assertJson([
+                'success' => true,
+                'is_visible' => false,
+            ]);
 
-        $this->assertFalse($course->fresh()->is_visible);
+            $this->assertFalse($course->fresh()->is_visible);
 
-        // 2. Regular user visits /my-courses -> hidden course must NOT be visible
-        $studentResponse = $this->actingAs($this->regularUser)
-            ->withSession(['user' => ['role' => 'user', 'name' => 'Vansh Tandon']])
-            ->get('/my-courses');
+            // 2. Toggle back to Shown (true)
+            $response2 = $this->actingAs($this->superAdmin)
+                ->withSession(['user' => ['role' => 'super_admin', 'name' => 'Alex Rivera']])
+                ->postJson("/admin/courses/{$course->id}/toggle-visibility");
 
-        $studentResponse->assertStatus(200);
-        $studentResponse->assertDontSee('Test Show Hide Course');
+            $response2->assertStatus(200);
+            $response2->assertJson([
+                'success' => true,
+                'is_visible' => true,
+            ]);
 
-        // 3. Toggle back to Shown (true)
-        $response2 = $this->actingAs($this->superAdmin)
-            ->withSession(['user' => ['role' => 'super_admin', 'name' => 'Alex Rivera']])
-            ->postJson("/admin/courses/{$course->id}/toggle-visibility");
+            $this->assertTrue($course->fresh()->is_visible);
+        } finally {
+            $course->delete();
+        }
+    }
 
-        $response2->assertStatus(200);
-        $response2->assertJson([
-            'success' => true,
+    public function test_my_courses_page_loads_dynamically_from_videos_without_hardcoded_courses(): void
+    {
+        $visibleVideo = Video::create([
+            'title' => 'Dynamic Module Lesson One',
+            'module_name' => 'Dynamic Video Course 2026',
+            'category' => 'Affiliate Training',
+            'video_url' => 'https://www.youtube.com/watch?v=0VKDTph4Kqw',
+            'thumbnail_url' => 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800',
             'is_visible' => true,
         ]);
 
-        $this->assertTrue($course->fresh()->is_visible);
+        $hiddenVideo = Video::create([
+            'title' => 'Hidden Module Lesson Secret',
+            'module_name' => 'Hidden Video Course 2026',
+            'category' => 'Affiliate Training',
+            'video_url' => 'https://www.youtube.com/watch?v=0VKDTph4Kqw',
+            'is_visible' => false,
+        ]);
 
-        // 4. Regular user visits /my-courses -> course is visible again
-        $studentResponse2 = $this->actingAs($this->regularUser)
-            ->withSession(['user' => ['role' => 'user', 'name' => 'Vansh Tandon']])
-            ->get('/my-courses');
+        try {
+            $response = $this->actingAs($this->regularUser)
+                ->withSession(['user' => ['role' => 'user', 'name' => 'Vansh Tandon', 'active_package' => 'Advance Package']])
+                ->get('/my-courses');
 
-        $studentResponse2->assertStatus(200);
-        $studentResponse2->assertSee('Test Show Hide Course');
-    }
-
-    public function test_my_courses_page_displays_card_grid_with_start_now(): void
-    {
-        $response = $this->actingAs($this->regularUser)
-            ->withSession(['user' => ['role' => 'user', 'name' => 'Vansh Tandon']])
-            ->get('/my-courses');
-
-        $response->assertStatus(200);
-        // Verify key courses matching Image 1
-        $response->assertSee('Reel Mastery by Canva');
-        $response->assertSee('Canva Graphic Designing');
-        $response->assertSee('E-mail Marketing');
-        $response->assertSee('START NOW');
+            $response->assertStatus(200);
+            $response->assertSee('Dynamic Video Course 2026');
+            $response->assertSee('START NOW');
+            $response->assertDontSee('Hidden Video Course 2026');
+            $response->assertDontSee('Test Show Hide Course');
+            $response->assertDontSee('Reel Mastery by Canva');
+            $response->assertDontSee('Canva Graphic Designing');
+        } finally {
+            $visibleVideo->delete();
+            $hiddenVideo->delete();
+        }
     }
 
     public function test_student_can_open_course_player_with_video_and_lessons_submenu(): void
     {
-        $response = $this->actingAs($this->regularUser)
-            ->withSession(['user' => ['role' => 'user', 'name' => 'Vansh Tandon']])
-            ->get('/my-courses/reel-mastery-by-canva');
+        $lesson1 = Video::create([
+            'title' => 'Module Intro Lesson',
+            'module_name' => 'Test Player Course',
+            'category' => 'Training',
+            'video_url' => 'https://www.youtube.com/watch?v=0VKDTph4Kqw',
+            'is_visible' => true,
+            'sort_order' => 1,
+        ]);
 
-        $response->assertStatus(200);
-        // Verify Image 2 elements
-        $response->assertSee('COURSE VIDEO');
-        $response->assertSee('COURSE LESSONS');
-        $response->assertSee('DOWNLOAD CERTIFICATE');
-        $response->assertSee('Reels Mastery Intro');
-        $response->assertSee('Reels Mastery Part 1');
-        $response->assertSee('Prev');
-        $response->assertSee('Next');
+        $lesson2 = Video::create([
+            'title' => 'Module Part One',
+            'module_name' => 'Test Player Course',
+            'category' => 'Training',
+            'video_url' => 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4',
+            'is_visible' => true,
+            'sort_order' => 2,
+        ]);
+
+        try {
+            $slug = Str::slug('Test Player Course');
+
+            $response = $this->actingAs($this->regularUser)
+                ->withSession(['user' => ['role' => 'user', 'name' => 'Vansh Tandon', 'active_package' => 'Advance Package']])
+                ->get("/my-courses/{$slug}");
+
+            $response->assertStatus(200);
+            $response->assertSee('COURSE VIDEO');
+            $response->assertSee('COURSE LESSONS');
+            $response->assertSee('DOWNLOAD CERTIFICATE');
+            $response->assertSee('Module Intro Lesson');
+            $response->assertSee('Module Part One');
+            $response->assertSee('Vansh Tandon');
+            $response->assertSee('Test Player Course');
+            $response->assertSee('Prev');
+            $response->assertSee('Next');
+        } finally {
+            $lesson1->delete();
+            $lesson2->delete();
+        }
     }
 
-    public function test_super_admin_can_update_course_thumbnail(): void
+    public function test_super_admin_video_thumbnail_update_reflects_in_my_courses(): void
     {
-        $course = Course::firstOrCreate(
-            ['slug' => 'test-thumbnail-course'],
-            [
-                'title' => 'Test Thumbnail Course',
-                'category' => 'Design',
-                'lessons' => 5,
-                'duration' => '1h 00m',
-                'is_visible' => true,
-            ]
-        );
+        $video = Video::create([
+            'title' => 'Standalone Thumbnail Course Video',
+            'category' => 'Design',
+            'video_url' => 'https://www.youtube.com/watch?v=0VKDTph4Kqw',
+            'is_visible' => true,
+        ]);
 
-        $newThumbUrl = 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800';
+        try {
+            $newThumbUrl = 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800';
 
-        $response = $this->actingAs($this->superAdmin)
-            ->withSession(['user' => ['role' => 'super_admin', 'name' => 'Alex Rivera']])
-            ->post("/admin/courses/{$course->id}/thumbnail", [
-                'thumbnail_url' => $newThumbUrl,
-            ]);
+            $response = $this->actingAs($this->superAdmin)
+                ->withSession(['user' => ['role' => 'super_admin', 'name' => 'Alex Rivera']])
+                ->post("/admin/videos/{$video->id}/thumbnail", [
+                    'thumbnail_url' => $newThumbUrl,
+                ]);
 
-        $response->assertSessionHas('success');
-        $this->assertEquals($newThumbUrl, $course->fresh()->thumbnail);
+            $response->assertSessionHas('success');
+            $this->assertEquals($newThumbUrl, $video->fresh()->thumbnail_url);
 
-        // Check regular user at /my-courses renders the custom thumbnail image
-        $studentResponse = $this->actingAs($this->regularUser)
-            ->withSession(['user' => ['role' => 'user', 'name' => 'Vansh Tandon']])
-            ->get('/my-courses');
+            $studentResponse = $this->actingAs($this->regularUser)
+                ->withSession(['user' => ['role' => 'user', 'name' => 'Vansh Tandon', 'active_package' => 'Advance Package']])
+                ->get('/my-courses');
 
-        $studentResponse->assertStatus(200);
-        $studentResponse->assertSee($newThumbUrl);
-
-        // Cleanup
-        $course->delete();
+            $studentResponse->assertStatus(200);
+            $studentResponse->assertSee('Standalone Thumbnail Course Video');
+            $studentResponse->assertSee($newThumbUrl);
+        } finally {
+            $video->delete();
+        }
     }
 
-    public function test_super_admin_can_upload_new_course_and_it_appears_dynamically_in_my_courses(): void
+    public function test_super_admin_can_upload_new_video_and_it_appears_dynamically_in_my_courses(): void
     {
-        $uniqueSlug = 'dynamic-ai-course-'.time();
-        $courseData = [
-            'title' => 'Dynamic AI Masterclass 2026',
-            'slug' => $uniqueSlug,
-            'category' => 'Artificial Intelligence',
-            'instructor' => 'AI Mentor',
-            'lessons' => 8,
+        $uniqueTitle = 'Dynamic AI Masterclass '.time();
+        $videoData = [
+            'title' => $uniqueTitle,
+            'module_name' => $uniqueTitle,
+            'category' => 'Affiliate Training',
             'duration' => '2h 15m',
             'video_url' => 'https://www.youtube.com/watch?v=0VKDTph4Kqw',
             'thumbnail_url' => 'https://images.unsplash.com/photo-1677442136019-21780efad99a?w=800',
@@ -208,24 +242,23 @@ class CourseManagementTest extends TestCase
 
         $response = $this->actingAs($this->superAdmin)
             ->withSession(['user' => ['role' => 'super_admin', 'name' => 'Alex Rivera']])
-            ->post('/admin/courses', $courseData);
+            ->post('/admin/videos', $videoData);
 
         $response->assertSessionHas('success');
 
-        $course = Course::where('slug', $uniqueSlug)->first();
-        $this->assertNotNull($course);
-        $this->assertEquals('Dynamic AI Masterclass 2026', $course->title);
+        $video = Video::where('title', $uniqueTitle)->first();
+        $this->assertNotNull($video);
 
-        // Check it appears dynamically on /my-courses
-        $studentResponse = $this->actingAs($this->regularUser)
-            ->withSession(['user' => ['role' => 'user', 'name' => 'Vansh Tandon']])
-            ->get('/my-courses');
+        try {
+            $studentResponse = $this->actingAs($this->regularUser)
+                ->withSession(['user' => ['role' => 'user', 'name' => 'Vansh Tandon', 'active_package' => 'Advance Package']])
+                ->get('/my-courses');
 
-        $studentResponse->assertStatus(200);
-        $studentResponse->assertSee('Dynamic AI Masterclass 2026');
-        $studentResponse->assertSee($uniqueSlug);
-
-        // Cleanup
-        $course->delete();
+            $studentResponse->assertStatus(200);
+            $studentResponse->assertSee($uniqueTitle);
+            $studentResponse->assertSee(Str::slug($uniqueTitle));
+        } finally {
+            $video->delete();
+        }
     }
 }

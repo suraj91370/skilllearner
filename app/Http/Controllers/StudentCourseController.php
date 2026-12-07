@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\PortalDataService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
@@ -33,7 +34,7 @@ class StudentCourseController extends Controller
     /**
      * Display Single Course Video Player & Lessons Submenu (Matches Image 2).
      */
-    public function show(Request $request, string $slug): View
+    public function show(Request $request, string $slug): View|RedirectResponse
     {
         PortalDataService::ensureUserSession();
 
@@ -42,6 +43,10 @@ class StudentCourseController extends Controller
 
         $courses = PortalDataService::getEnrolledCourses(! $isSuperAdmin);
         $course = PortalDataService::getCourseBySlug($slug, ! $isSuperAdmin);
+
+        if (empty($course)) {
+            return redirect()->route('portal.courses')->with('error', 'Selected course is not available.');
+        }
 
         $lessons = $course['lessons_list'] ?? [];
         $lessonIndex = (int) $request->query('lesson', 0);
@@ -65,9 +70,18 @@ class StudentCourseController extends Controller
     /**
      * Classroom route proxy to show the course player.
      */
-    public function classroom(Request $request): View
+    public function classroom(Request $request): View|RedirectResponse
     {
-        $slug = (string) $request->query('course', 'reel-mastery-by-canva');
+        $slug = (string) $request->query('course', '');
+
+        if ($slug === '') {
+            $first = PortalDataService::getEnrolledCourses(true)[0] ?? null;
+            $slug = $first['slug'] ?? '';
+        }
+
+        if ($slug === '') {
+            return redirect()->route('portal.courses');
+        }
 
         return $this->show($request, $slug);
     }

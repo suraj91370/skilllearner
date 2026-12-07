@@ -221,9 +221,9 @@
                                         <!-- Video Thumbnail & Title -->
                                         <td style="padding: 1rem 1.4rem;">
                                             <div style="display: flex; gap: 12px; align-items: center;">
-                                                <div style="position: relative; width: 88px; height: 52px; border-radius: 8px; overflow: hidden; background: #000; flex-shrink: 0; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
-                                                    <img src="{{ $v->thumbnail_url ?: 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=200' }}" alt="{{ $v->title }}" style="width: 100%; height: 100%; object-fit: cover;">
-                                                    <button type="button" onclick="previewVideo('{{ addslashes($v->title) }}', '{{ $v->embed_url }}', {{ $v->is_iframe ? 'true' : 'false' }})" style="position: absolute; inset: 0; margin: auto; width: 26px; height: 26px; border-radius: 50%; background: rgba(0,0,0,0.65); border: none; color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: transform 0.15s;" title="Preview Video">
+                                                <div style="position: relative; width: 88px; height: 52px; border-radius: 8px; overflow: hidden; background: #000; flex-shrink: 0; box-shadow: 0 2px 8px rgba(0,0,0,0.1); cursor: pointer;" title="Click to change video thumbnail" onclick="openVideoThumbnailModal({{ $v->id }}, '{{ addslashes($v->title) }}', '{{ $v->thumbnail_image }}')">
+                                                    <img src="{{ $v->thumbnail_image }}" alt="{{ $v->title }}" style="width: 100%; height: 100%; object-fit: cover;">
+                                                    <button type="button" onclick="event.stopPropagation(); previewVideo('{{ addslashes($v->title) }}', '{{ $v->embed_url }}', {{ $v->is_iframe ? 'true' : 'false' }})" style="position: absolute; inset: 0; margin: auto; width: 26px; height: 26px; border-radius: 50%; background: rgba(0,0,0,0.65); border: none; color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: transform 0.15s;" title="Preview Video">
                                                         <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><polygon points="6,3 20,12 6,21"></polygon></svg>
                                                     </button>
                                                 </div>
@@ -311,7 +311,12 @@
 
                                         <!-- Actions -->
                                         <td style="padding: 1rem 1.4rem; text-align: right;">
-                                            <div style="display: inline-flex; align-items: center; gap: 6px;">
+                                            <div style="display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end;">
+                                                <!-- Change Thumbnail Button -->
+                                                <button type="button" onclick="openVideoThumbnailModal({{ $v->id }}, '{{ addslashes($v->title) }}', '{{ $v->thumbnail_image }}')" style="background: rgba(24, 119, 242, 0.1); border: 1.5px solid #1877f2; color: #1877f2; padding: 5px 9px; border-radius: 6px; cursor: pointer; font-size: 0.78rem; font-weight: 700;" title="Change Video Thumbnail">
+                                                    🖼️ Change Thumbnail
+                                                </button>
+
                                                 <!-- Preview Button -->
                                                 <button type="button" onclick="previewVideo('{{ addslashes($v->title) }}', '{{ $v->embed_url }}', {{ $v->is_iframe ? 'true' : 'false' }})" style="background: #f1f5f9; border: 1px solid #cbd5e1; color: #334155; padding: 5px 9px; border-radius: 6px; cursor: pointer; font-size: 0.78rem; font-weight: 700;" title="Watch Video Preview">
                                                     👁️ Preview
@@ -344,9 +349,9 @@
                             <div id="video-mcard-{{ $v->id }}" style="background: #ffffff; border: 1.5px solid {{ $v->is_visible ? '#e2e8f0' : '#fde68a' }}; border-radius: 14px; padding: 1.1rem; box-shadow: 0 2px 10px rgba(0,0,0,0.03); display: flex; flex-direction: column; gap: 0.85rem;">
                                 <!-- Top Row: Thumb + Title -->
                                 <div style="display: flex; gap: 12px; align-items: flex-start;">
-                                    <div style="position: relative; width: 84px; height: 50px; border-radius: 8px; overflow: hidden; background: #000; flex-shrink: 0; box-shadow: 0 2px 6px rgba(0,0,0,0.15);">
-                                        <img src="{{ $v->thumbnail_url ?: 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=200' }}" alt="{{ $v->title }}" style="width: 100%; height: 100%; object-fit: cover;">
-                                        <button type="button" onclick="previewVideo('{{ addslashes($v->title) }}', '{{ $v->embed_url }}', {{ $v->is_iframe ? 'true' : 'false' }})" style="position: absolute; inset: 0; margin: auto; width: 26px; height: 26px; border-radius: 50%; background: rgba(0,0,0,0.7); border: none; color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer;" title="Preview Video">
+                                    <div style="position: relative; width: 84px; height: 50px; border-radius: 8px; overflow: hidden; background: #000; flex-shrink: 0; box-shadow: 0 2px 6px rgba(0,0,0,0.15);" onclick="openVideoThumbnailModal({{ $v->id }}, '{{ addslashes($v->title) }}', '{{ $v->thumbnail_image }}')">
+                                        <img src="{{ $v->thumbnail_image }}" alt="{{ $v->title }}" style="width: 100%; height: 100%; object-fit: cover;">
+                                        <button type="button" onclick="event.stopPropagation(); previewVideo('{{ addslashes($v->title) }}', '{{ $v->embed_url }}', {{ $v->is_iframe ? 'true' : 'false' }})" style="position: absolute; inset: 0; margin: auto; width: 26px; height: 26px; border-radius: 50%; background: rgba(0,0,0,0.7); border: none; color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer;" title="Preview Video">
                                             <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><polygon points="6,3 20,12 6,21"></polygon></svg>
                                         </button>
                                     </div>
@@ -400,7 +405,10 @@
                                 </div>
 
                                 <!-- Action Buttons Row -->
-                                <div style="display: flex; gap: 8px; justify-content: flex-end; padding-top: 0.4rem; border-top: 1px solid #f1f5f9;">
+                                <div style="display: flex; gap: 8px; justify-content: flex-end; padding-top: 0.4rem; border-top: 1px solid #f1f5f9; flex-wrap: wrap;">
+                                    <button type="button" onclick="openVideoThumbnailModal({{ $v->id }}, '{{ addslashes($v->title) }}', '{{ $v->thumbnail_image }}')" style="flex: 1; background: rgba(24,119,242,0.1); border: 1.5px solid #1877f2; color: #1877f2; padding: 7px 10px; border-radius: 6px; cursor: pointer; font-size: 0.8rem; font-weight: 700; text-align: center;">
+                                        🖼️ Thumbnail
+                                    </button>
                                     <button type="button" onclick="previewVideo('{{ addslashes($v->title) }}', '{{ $v->embed_url }}', {{ $v->is_iframe ? 'true' : 'false' }})" style="flex: 1; background: #f1f5f9; border: 1px solid #cbd5e1; color: #334155; padding: 7px 10px; border-radius: 6px; cursor: pointer; font-size: 0.8rem; font-weight: 700; text-align: center;">
                                         👁️ Preview
                                     </button>
@@ -454,7 +462,7 @@
             <button type="button" onclick="closeAddVideoModal()" style="background: none; border: none; font-size: 1.5rem; color: #94a3b8; cursor: pointer;">&times;</button>
         </div>
 
-        <form method="POST" action="{{ url('/admin/videos') }}">
+        <form method="POST" action="{{ url('/admin/videos') }}" enctype="multipart/form-data">
             @csrf
             
             <!-- Video Title -->
@@ -515,12 +523,13 @@
                 </div>
             </div>
 
-            <!-- Thumbnail URL & Badge -->
+            <!-- Thumbnail File & URL + Badge -->
             <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 1rem; margin-bottom: 1.2rem;">
                 <div>
                     <label style="display: block; font-size: 0.86rem; font-weight: 700; color: #334155; margin-bottom: 0.4rem;">
-                        Poster / Thumbnail URL (Optional)
+                        Upload Thumbnail Image (or Paste URL)
                     </label>
+                    <input type="file" name="thumbnail_file" accept="image/*" class="clean-form-input" style="margin-bottom: 6px;">
                     <input type="url" name="thumbnail_url" placeholder="https://images.unsplash.com/..." class="clean-form-input">
                 </div>
                 <div>
@@ -595,7 +604,7 @@
             <button type="button" onclick="closeEditVideoModal()" style="background: none; border: none; font-size: 1.5rem; color: #94a3b8; cursor: pointer;">&times;</button>
         </div>
 
-        <form id="editVideoForm" method="POST" action="">
+        <form id="editVideoForm" method="POST" action="" enctype="multipart/form-data">
             @csrf
             @method('PUT')
             
@@ -640,8 +649,9 @@
 
             <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 1rem; margin-bottom: 1.2rem;">
                 <div>
-                    <label style="display: block; font-size: 0.86rem; font-weight: 700; color: #334155; margin-bottom: 0.4rem;">Thumbnail URL</label>
-                    <input type="url" id="edit_thumbnail_url" name="thumbnail_url" class="clean-form-input">
+                    <label style="display: block; font-size: 0.86rem; font-weight: 700; color: #334155; margin-bottom: 0.4rem;">Change Thumbnail (File or URL)</label>
+                    <input type="file" name="thumbnail_file" accept="image/*" class="clean-form-input" style="margin-bottom: 6px;">
+                    <input type="text" id="edit_thumbnail_url" name="thumbnail_url" placeholder="Or paste image URL..." class="clean-form-input">
                 </div>
                 <div>
                     <label style="display: block; font-size: 0.86rem; font-weight: 700; color: #334155; margin-bottom: 0.4rem;">Badge</label>
@@ -770,6 +780,64 @@
                 </button>
                 <button type="submit" id="welcomeVideoSubmitBtn" style="background: #05B396; color: #ffffff; border: none; padding: 0.75rem 1.6rem; border-radius: 8px; font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
                     <span>Save Welcome Video ➔</span>
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- ============================================================== -->
+<!-- 5. UNIVERSAL CHANGE THUMBNAIL MODAL (COURSE & VIDEO)           -->
+<!-- ============================================================== -->
+<div id="universalThumbnailModal" class="modal-backdrop" style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.65); z-index: 10000; backdrop-filter: blur(4px); align-items: center; justify-content: center; padding: 1.5rem;">
+    <div style="background: #ffffff; border-radius: 18px; max-width: 520px; width: 100%; max-height: 90vh; overflow-y: auto; padding: 1.8rem; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.3); position: relative;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.2rem; border-bottom: 1px solid #e2e8f0; padding-bottom: 0.8rem;">
+            <div style="display: flex; align-items: center; gap: 8px;">
+                <span style="font-size: 1.4rem;">🖼️</span>
+                <div>
+                    <h3 id="universalThumbModalHeading" style="margin: 0; font-size: 1.15rem; font-weight: 800; color: #0f172a;">Change Thumbnail</h3>
+                    <div id="universalThumbTitleLabel" style="font-size: 0.8rem; color: #64748b;">Item Title</div>
+                </div>
+            </div>
+            <button type="button" onclick="closeUniversalThumbnailModal()" style="background: none; border: none; font-size: 1.6rem; color: #94a3b8; cursor: pointer; line-height: 1;">&times;</button>
+        </div>
+
+        <form id="universalThumbnailForm" method="POST" enctype="multipart/form-data" action="">
+            @csrf
+            <div style="margin-bottom: 1.2rem;">
+                <label style="display: block; font-size: 0.82rem; font-weight: 800; color: #334155; margin-bottom: 0.4rem;">
+                    Thumbnail Preview (16:9)
+                </label>
+                <div style="width: 100%; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; background: #0f172a; border: 2px dashed #cbd5e1; display: flex; align-items: center; justify-content: center; position: relative;">
+                    <img id="universalThumbPreviewImg" src="" alt="Thumbnail Preview" style="width: 100%; height: 100%; object-fit: cover; display: none;">
+                    <div id="universalThumbPlaceholder" style="text-align: center; color: #94a3b8; padding: 1.5rem;">
+                        <span style="font-size: 2.2rem; display: block; margin-bottom: 0.4rem;">📷</span>
+                        <span style="font-size: 0.84rem; font-weight: 700;">No custom image selected yet</span>
+                    </div>
+                </div>
+            </div>
+
+            <div style="margin-bottom: 1.1rem;">
+                <label style="display: block; font-size: 0.82rem; font-weight: 800; color: #334155; margin-bottom: 0.4rem;">
+                    Option 1: Upload Image File from Device
+                </label>
+                <input type="file" name="thumbnail_file" id="universalThumbFileInput" accept="image/*" onchange="previewUniversalThumbFile(this)" style="width: 100%; padding: 0.55rem; border: 1.5px solid #cbd5e1; border-radius: 8px; font-size: 0.84rem; background: #f8fafc; cursor: pointer; box-sizing: border-box;">
+                <span style="font-size: 0.72rem; color: #64748b; display: block; margin-top: 3px;">PNG, JPG, WEBP, SVG up to 5MB.</span>
+            </div>
+
+            <div style="margin-bottom: 1.4rem;">
+                <label style="display: block; font-size: 0.82rem; font-weight: 800; color: #334155; margin-bottom: 0.4rem;">
+                    Option 2: Or Paste Direct Image URL
+                </label>
+                <input type="url" name="thumbnail_url" id="universalThumbUrlInput" placeholder="https://example.com/banner.jpg" oninput="previewUniversalThumbUrl(this.value)" style="width: 100%; padding: 0.6rem 0.9rem; border: 1.5px solid #cbd5e1; border-radius: 8px; font-size: 0.85rem; outline: none; box-sizing: border-box;">
+            </div>
+
+            <div style="display: flex; justify-content: flex-end; gap: 10px;">
+                <button type="button" onclick="closeUniversalThumbnailModal()" style="background: #f1f5f9; border: none; padding: 0.65rem 1.2rem; border-radius: 8px; font-weight: 700; color: #475569; cursor: pointer;">
+                    Cancel
+                </button>
+                <button type="submit" style="background: #1877f2; color: #ffffff; border: none; padding: 0.65rem 1.5rem; border-radius: 8px; font-weight: 800; cursor: pointer; box-shadow: 0 4px 12px rgba(24, 119, 242, 0.35);">
+                    Save &amp; Update Thumbnail
                 </button>
             </div>
         </form>
@@ -1070,6 +1138,72 @@
             if (container) container.innerHTML = '';
         }
     });
+
+    // Universal Thumbnail Modal Controls (Course & Video)
+    function openUniversalThumbnailModal(heading, itemTitle, actionUrl, currentThumbUrl) {
+        document.getElementById('universalThumbModalHeading').innerText = heading;
+        document.getElementById('universalThumbTitleLabel').innerText = itemTitle;
+        document.getElementById('universalThumbnailForm').action = actionUrl;
+
+        const previewImg = document.getElementById('universalThumbPreviewImg');
+        const placeholder = document.getElementById('universalThumbPlaceholder');
+        const fileInput = document.getElementById('universalThumbFileInput');
+        const urlInput = document.getElementById('universalThumbUrlInput');
+
+        fileInput.value = '';
+        urlInput.value = currentThumbUrl || '';
+
+        if (currentThumbUrl) {
+            previewImg.src = currentThumbUrl;
+            previewImg.style.display = 'block';
+            placeholder.style.display = 'none';
+        } else {
+            previewImg.style.display = 'none';
+            placeholder.style.display = 'block';
+        }
+
+        document.getElementById('universalThumbnailModal').classList.add('active');
+    }
+
+    function openVideoThumbnailModal(videoId, videoTitle, currentThumbUrl) {
+        openUniversalThumbnailModal(
+            'Change Video Thumbnail',
+            videoTitle,
+            '{{ url("/admin/videos") }}/' + videoId + '/thumbnail',
+            currentThumbUrl
+        );
+    }
+
+    function closeUniversalThumbnailModal() {
+        document.getElementById('universalThumbnailModal').classList.remove('active');
+    }
+
+    function previewUniversalThumbFile(input) {
+        if (input.files && input.files[0]) {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const img = document.getElementById('universalThumbPreviewImg');
+                img.src = e.target.result;
+                img.style.display = 'block';
+                document.getElementById('universalThumbPlaceholder').style.display = 'none';
+            };
+            reader.readAsDataURL(input.files[0]);
+        }
+    }
+
+    function previewUniversalThumbUrl(val) {
+        const trimmed = val.trim();
+        const img = document.getElementById('universalThumbPreviewImg');
+        const placeholder = document.getElementById('universalThumbPlaceholder');
+        if (trimmed) {
+            img.src = trimmed;
+            img.style.display = 'block';
+            placeholder.style.display = 'none';
+        } else {
+            img.style.display = 'none';
+            placeholder.style.display = 'block';
+        }
+    }
 </script>
 @endpush
 @endsection

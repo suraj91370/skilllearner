@@ -39,8 +39,8 @@
                             <div style="font-size: 0.78rem; color: #64748b;">You can manage visibility of courses and see live student views.</div>
                         </div>
                     </div>
-                    <a href="{{ url('/admin/courses') }}" style="background: #7c3aed; color: #ffffff; font-size: 0.82rem; padding: 0.5rem 1rem; border-radius: 8px; text-decoration: none; font-weight: 700; box-shadow: 0 4px 12px rgba(124, 58, 237, 0.25);">
-                        Manage Courses Hub ➔
+                    <a href="{{ url('/admin/videos') }}" style="background: #7c3aed; color: #ffffff; font-size: 0.82rem; padding: 0.5rem 1rem; border-radius: 8px; text-decoration: none; font-weight: 700; box-shadow: 0 4px 12px rgba(124, 58, 237, 0.25);">
+                        Manage in Videos Management ➔
                     </a>
                 </div>
             @endif

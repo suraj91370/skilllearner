@@ -85,6 +85,8 @@ class VideoManagementTest extends TestCase
 
         $response->assertSessionHas('success');
         $this->assertDatabaseHas('videos', ['title' => 'Test Automated Video Creation']);
+
+        Video::where('title', 'Test Automated Video Creation')->delete();
     }
 
     public function test_super_admin_can_toggle_video_show_and_hide(): void
@@ -120,6 +122,8 @@ class VideoManagementTest extends TestCase
         ]);
 
         $this->assertTrue($video->fresh()->is_visible);
+
+        $video->delete();
     }
 
     public function test_user_sees_only_visible_videos_and_hidden_videos_are_excluded(): void
@@ -143,6 +147,9 @@ class VideoManagementTest extends TestCase
         $response->assertStatus(200);
         $response->assertSee('Visible Student Video 12345');
         $response->assertDontSee('Hidden Secret Video 98765');
+
+        $visibleVideo->delete();
+        $hiddenVideo->delete();
     }
 
     public function test_super_admin_can_create_and_update_video_with_module_hierarchy(): void
@@ -191,5 +198,59 @@ class VideoManagementTest extends TestCase
 
         // Cleanup
         $video->delete();
+    }
+
+    public function test_super_admin_can_change_video_thumbnail_in_video_management(): void
+    {
+        $video = Video::create([
+            'title' => 'Thumbnail Test Video',
+            'video_url' => 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4',
+            'is_visible' => true,
+        ]);
+
+        // 1. /admin/videos keeps original Video Management view + Change Thumbnail actions (without My Courses Cards block)
+        $indexResponse = $this->actingAs($this->superAdmin)
+            ->withSession(['user' => ['role' => 'super_admin', 'name' => 'Alex Rivera']])
+            ->get('/admin/videos');
+
+        $indexResponse->assertStatus(200);
+        $indexResponse->assertSee('Platform Videos');
+        $indexResponse->assertSee('Change Thumbnail');
+        $indexResponse->assertDontSee('My Courses Cards');
+
+        // 2. Super Admin updates video thumbnail URL via /admin/videos/{video}/thumbnail
+        $newThumb = 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800';
+        $thumbResponse = $this->actingAs($this->superAdmin)
+            ->withSession(['user' => ['role' => 'super_admin', 'name' => 'Alex Rivera']])
+            ->post("/admin/videos/{$video->id}/thumbnail", [
+                'thumbnail_url' => $newThumb,
+            ]);
+
+        $thumbResponse->assertSessionHas('success');
+        $this->assertEquals($newThumb, $video->fresh()->thumbnail_url);
+
+        // Cleanup
+        $video->delete();
+    }
+
+    public function test_super_admin_sidebar_does_not_show_courses_or_my_course_tabs(): void
+    {
+        // Super Admin on /admin/videos does NOT see "My Course" or "Course Option" tabs
+        $adminResponse = $this->actingAs($this->superAdmin)
+            ->withSession(['user' => ['role' => 'super_admin', 'name' => 'Alex Rivera']])
+            ->get('/admin/videos');
+
+        $adminResponse->assertStatus(200);
+        $adminResponse->assertSee('Videos Management');
+        $adminResponse->assertDontSee('<span>My Course</span>', false);
+        $adminResponse->assertDontSee('<span>Course Option</span>', false);
+
+        // Regular User still sees "My Course" tab in sidebar
+        $userResponse = $this->actingAs($this->regularUser)
+            ->withSession(['user' => ['role' => 'user', 'name' => 'Vansh Tandon']])
+            ->get('/dashboard');
+
+        $userResponse->assertStatus(200);
+        $userResponse->assertSee('<span>My Course</span>', false);
     }
 }

@@ -1658,7 +1658,7 @@ class AdminController extends Controller
             ]);
         }
 
-        return redirect()->route('admin.courses')->with('success', "Course '{$course->title}' uploaded successfully!");
+        return back()->with('success', "Course '{$course->title}' uploaded successfully!");
     }
 
     /**
@@ -1727,7 +1727,7 @@ class AdminController extends Controller
             ]);
         }
 
-        return redirect()->route('admin.courses')->with('success', "Course '{$course->title}' updated successfully!");
+        return back()->with('success', "Course '{$course->title}' updated successfully!");
     }
 
     /**
@@ -1774,7 +1774,7 @@ class AdminController extends Controller
         $title = $course->title;
         $course->delete();
 
-        return redirect()->route('admin.courses')->with('success', "Course '{$title}' deleted successfully.");
+        return back()->with('success', "Course '{$title}' deleted successfully.");
     }
 
     private function formatVideoEmbedUrl(?string $url): ?string
