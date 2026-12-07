@@ -1000,13 +1000,15 @@
                             </svg>
                             <span>My Profile</span>
                         </a>
-                        <a href="{{ url('/my-courses') }}" class="dropdown-link-item">
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <circle cx="12" cy="12" r="10"></circle>
-                                <polygon points="10 8 16 12 10 16 10 8"></polygon>
-                            </svg>
-                            <span>My Course</span>
-                        </a>
+                        @if ($hUserRole !== 'super_admin')
+                            <a href="{{ url('/my-courses') }}" class="dropdown-link-item">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <circle cx="12" cy="12" r="10"></circle>
+                                    <polygon points="10 8 16 12 10 16 10 8"></polygon>
+                                </svg>
+                                <span>My Course</span>
+                            </a>
+                        @endif
                         <a href="{{ url('/active-referrals') }}" class="dropdown-link-item">
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                 <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
@@ -1309,15 +1311,6 @@
                     </a>
 
                     @if ($drawerIsSuper)
-                        <!-- 8. Course Option (Super Admin ONLY) -->
-                        <a href="{{ url('/admin/courses') }}" class="mobile-portal-link {{ request()->is('admin/courses*') ? 'active' : '' }}">
-                            <svg class="mob-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
-                            </svg>
-                            <span>Course Option</span>
-                            <span class="mob-badge-pill super">Show/Hide</span>
-                        </a>
-
                         <!-- 9. Offer & Discounts (Super Admin ONLY) -->
                         <a href="{{ url('/admin/offers') }}" class="mobile-portal-link {{ request()->is('admin/offers*') ? 'active' : '' }}">
                             <svg class="mob-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -1400,13 +1393,15 @@
                         <span>Dashboard</span>
                     </a>
 
-                    <!-- My Course -->
-                    <a href="{{ url('/my-courses') }}" class="mobile-portal-link {{ request()->is('videos*') || request()->is('my-courses*') ? 'active' : '' }}">
-                        <svg class="mob-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/>
-                        </svg>
-                        <span>My Course</span>
-                    </a>
+                    @if (! $drawerIsSuper)
+                        <!-- My Course (Hidden for Super Admin) -->
+                        <a href="{{ url('/my-courses') }}" class="mobile-portal-link {{ request()->is('videos*') || request()->is('my-courses*') ? 'active' : '' }}">
+                            <svg class="mob-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/>
+                            </svg>
+                            <span>My Course</span>
+                        </a>
+                    @endif
 
                     <!-- Profile -->
                     <a href="{{ url('/profile') }}" class="mobile-portal-link {{ request()->is('profile*') ? 'active' : '' }}">

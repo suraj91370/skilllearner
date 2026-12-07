@@ -65,7 +65,7 @@
                                         allowfullscreen>
                                 </iframe>
                             @elseif($activeVideo)
-                                <video id="mainVideoPlayer" controls poster="{{ $activeVideo->thumbnail_url ?: 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=1200' }}" style="width: 100%; height: 100%; object-fit: cover;">
+                                <video id="mainVideoPlayer" controls poster="{{ $activeVideo->thumbnail_image }}" style="width: 100%; height: 100%; object-fit: cover;">
                                     <source src="{{ $activeVideo->video_url }}" type="video/mp4">
                                     Your browser does not support HTML5 video.
                                 </video>

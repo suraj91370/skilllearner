@@ -59,6 +59,22 @@ class Video extends Model
     }
 
     /**
+     * Get full display URL for the video thumbnail (handles both external URLs and local uploads).
+     */
+    public function getThumbnailImageAttribute(): string
+    {
+        if (! empty($this->thumbnail_url)) {
+            if (str_starts_with($this->thumbnail_url, 'http://') || str_starts_with($this->thumbnail_url, 'https://')) {
+                return $this->thumbnail_url;
+            }
+
+            return asset($this->thumbnail_url);
+        }
+
+        return 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=800&auto=format&fit=crop&q=80';
+    }
+
+    /**
      * Scope a query to only include visible videos for users.
      */
     public function scopeVisible($query)

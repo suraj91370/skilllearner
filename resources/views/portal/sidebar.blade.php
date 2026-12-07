@@ -208,16 +208,6 @@
                     <span class="sidebar-item-badge-pill super" style="background: rgba(124, 58, 237, 0.18); color: #7c3aed;">Show/Hide</span>
                 </a>
 
-                <!-- Course Option & Show/Hide Control (Super Admin ONLY) -->
-                <a href="{{ url('/admin/courses') }}" class="sidebar-item {{ $currentActive === 'admin-courses' ? 'active' : '' }}">
-                    <svg class="side-icon" width="18" height="18" style="width: 18px; height: 18px; min-width: 18px; max-width: 18px; flex-shrink: 0;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
-                        <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
-                    </svg>
-                    <span>Course Option</span>
-                    <span class="sidebar-item-badge-pill super">Show/Hide</span>
-                </a>
-
                 <!-- Offer & Discount Management (Super Admin ONLY) -->
                 <a href="{{ url('/admin/offers') }}" class="sidebar-item {{ $currentActive === 'admin-offers' ? 'active' : '' }}">
                     <svg class="side-icon" width="18" height="18" style="width: 18px; height: 18px; min-width: 18px; max-width: 18px; flex-shrink: 0;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -291,14 +281,16 @@
             <span>Dashboard</span>
         </a>
 
-        <!-- My Course -->
-        <a href="{{ url('/my-courses') }}" class="sidebar-item {{ in_array($currentActive, ['videos', 'courses']) ? 'active' : '' }}">
-            <svg class="side-icon" width="18" height="18" style="width: 18px; height: 18px; min-width: 18px; max-width: 18px; flex-shrink: 0;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="12" cy="12" r="10"></circle>
-                <polygon points="10 8 16 12 10 16 10 8"></polygon>
-            </svg>
-            <span>My Course</span>
-        </a>
+        @if (! $isSuperAdmin)
+            <!-- My Course (Hidden for Super Admin - Managed via Videos Management) -->
+            <a href="{{ url('/my-courses') }}" class="sidebar-item {{ in_array($currentActive, ['videos', 'courses']) ? 'active' : '' }}">
+                <svg class="side-icon" width="18" height="18" style="width: 18px; height: 18px; min-width: 18px; max-width: 18px; flex-shrink: 0;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <polygon points="10 8 16 12 10 16 10 8"></polygon>
+                </svg>
+                <span>My Course</span>
+            </a>
+        @endif
 
         <!-- Profile -->
         <a href="{{ url('/profile') }}" class="sidebar-item {{ $currentActive === 'profile' ? 'active' : '' }}">

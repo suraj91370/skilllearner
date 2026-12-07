@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\ActivityLog;
+use App\Models\Course;
 use App\Models\Package;
 use App\Models\Setting;
 use App\Models\Video;
@@ -87,8 +88,17 @@ class VideoController extends Controller
             'enabled' => (string) Setting::get('login_video_enabled', '1') === '1',
         ];
 
+        $courses = Course::orderBy('id', 'asc')->get();
+        $courseCounts = [
+            'total' => $courses->count(),
+            'visible' => $courses->where('is_visible', true)->count(),
+            'hidden' => $courses->where('is_visible', false)->count(),
+        ];
+
         return view('admin.videos', [
             'videos' => $videos,
+            'courses' => $courses,
+            'courseCounts' => $courseCounts,
             'packages' => $packages,
             'modules' => $modules,
             'subModules' => $subModules,
@@ -111,7 +121,8 @@ class VideoController extends Controller
             'title' => ['required', 'string', 'max:255'],
             'video_url' => ['required', 'url', 'max:500'],
             'description' => ['nullable', 'string', 'max:2000'],
-            'thumbnail_url' => ['nullable', 'url', 'max:500'],
+            'thumbnail_file' => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp,svg', 'max:5120'],
+            'thumbnail_url' => ['nullable', 'string', 'max:500'],
             'duration' => ['nullable', 'string', 'max:50'],
             'category' => ['nullable', 'string', 'max:100'],
             'module_name' => ['nullable', 'string', 'max:255'],
@@ -126,7 +137,20 @@ class VideoController extends Controller
         $validated['module_name'] = ! empty($validated['module_name']) ? trim($validated['module_name']) : null;
         $validated['sub_module_name'] = ! empty($validated['sub_module_name']) ? trim($validated['sub_module_name']) : null;
         $validated['package_id'] = ! empty($validated['package_id']) ? (int) $validated['package_id'] : null;
-        $validated['thumbnail_url'] = ($validated['thumbnail_url'] ?? null) ?: 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=800&auto=format&fit=crop&q=80';
+
+        if ($request->hasFile('thumbnail_file')) {
+            $file = $request->file('thumbnail_file');
+            $destPath = public_path('uploads/videos/thumbnails');
+            if (! file_exists($destPath)) {
+                mkdir($destPath, 0755, true);
+            }
+            $filename = 'video_thumb_'.time().'_'.uniqid().'.'.$file->getClientOriginalExtension();
+            $file->move($destPath, $filename);
+            $validated['thumbnail_url'] = 'uploads/videos/thumbnails/'.$filename;
+        } else {
+            $validated['thumbnail_url'] = ($validated['thumbnail_url'] ?? null) ?: 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=800&auto=format&fit=crop&q=80';
+        }
+        unset($validated['thumbnail_file']);
 
         Video::create($validated);
 
@@ -142,7 +166,8 @@ class VideoController extends Controller
             'title' => ['required', 'string', 'max:255'],
             'video_url' => ['required', 'url', 'max:500'],
             'description' => ['nullable', 'string', 'max:2000'],
-            'thumbnail_url' => ['nullable', 'url', 'max:500'],
+            'thumbnail_file' => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp,svg', 'max:5120'],
+            'thumbnail_url' => ['nullable', 'string', 'max:500'],
             'duration' => ['nullable', 'string', 'max:50'],
             'category' => ['nullable', 'string', 'max:100'],
             'module_name' => ['nullable', 'string', 'max:255'],
@@ -156,11 +181,60 @@ class VideoController extends Controller
         $validated['module_name'] = ! empty($validated['module_name']) ? trim($validated['module_name']) : null;
         $validated['sub_module_name'] = ! empty($validated['sub_module_name']) ? trim($validated['sub_module_name']) : null;
         $validated['package_id'] = ! empty($validated['package_id']) ? (int) $validated['package_id'] : null;
-        $validated['thumbnail_url'] = ($validated['thumbnail_url'] ?? null) ?: $video->thumbnail_url;
+
+        if ($request->hasFile('thumbnail_file')) {
+            $file = $request->file('thumbnail_file');
+            $destPath = public_path('uploads/videos/thumbnails');
+            if (! file_exists($destPath)) {
+                mkdir($destPath, 0755, true);
+            }
+            $filename = 'video_thumb_'.time().'_'.uniqid().'.'.$file->getClientOriginalExtension();
+            $file->move($destPath, $filename);
+            $validated['thumbnail_url'] = 'uploads/videos/thumbnails/'.$filename;
+        } else {
+            $validated['thumbnail_url'] = ($validated['thumbnail_url'] ?? null) ?: $video->thumbnail_url;
+        }
+        unset($validated['thumbnail_file']);
 
         $video->update($validated);
 
         return back()->with('success', "Video '{$video->title}' updated successfully.");
+    }
+
+    /**
+     * Quick Thumbnail Upload / Change for a Video (Super Admin only).
+     */
+    public function updateThumbnail(Request $request, Video $video): RedirectResponse|JsonResponse
+    {
+        $request->validate([
+            'thumbnail_file' => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp,svg', 'max:5120'],
+            'thumbnail_url' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        if ($request->hasFile('thumbnail_file')) {
+            $file = $request->file('thumbnail_file');
+            $destPath = public_path('uploads/videos/thumbnails');
+            if (! file_exists($destPath)) {
+                mkdir($destPath, 0755, true);
+            }
+            $filename = 'video_thumb_'.time().'_'.uniqid().'.'.$file->getClientOriginalExtension();
+            $file->move($destPath, $filename);
+            $video->thumbnail_url = 'uploads/videos/thumbnails/'.$filename;
+            $video->save();
+        } elseif ($request->filled('thumbnail_url')) {
+            $video->thumbnail_url = trim((string) $request->input('thumbnail_url'));
+            $video->save();
+        }
+
+        if ($request->wantsJson() || $request->ajax()) {
+            return response()->json([
+                'success' => true,
+                'message' => "Thumbnail for '{$video->title}' updated successfully!",
+                'thumbnail_url' => $video->thumbnail_image,
+            ]);
+        }
+
+        return back()->with('success', "Thumbnail for '{$video->title}' updated successfully!");
     }
 
     /**

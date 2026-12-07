@@ -42,12 +42,30 @@
                     <h3 class="course-card-header-title">COURSE VIDEO</h3>
 
                     <!-- Video Screen Container -->
+                    @php
+                        $activeIsIframe = (bool) ($activeLesson['is_iframe'] ?? $course['is_iframe'] ?? true);
+                        $activeEmbedUrl = $activeLesson['embed_url'] ?? $course['embed_url'] ?? '';
+                        $activeVideoUrl = $activeLesson['video_url'] ?? $course['video_url'] ?? '';
+                        $activePosterUrl = $activeLesson['thumbnail_image'] ?? $course['thumbnail_url'] ?? '';
+                    @endphp
                     <div class="video-screen-container">
-                        <iframe id="activeCourseIframe" 
-                                src="{{ $activeLesson['embed_url'] ?? $course['embed_url'] }}" 
-                                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" 
+                        <iframe id="activeCourseIframe"
+                                src="{{ $activeIsIframe ? $activeEmbedUrl : '' }}"
+                                style="display: {{ $activeIsIframe ? 'block' : 'none' }};"
+                                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                                 allowfullscreen>
                         </iframe>
+                        <video id="activeCourseVideo"
+                               controls
+                               poster="{{ $activePosterUrl }}"
+                               style="display: {{ $activeIsIframe ? 'none' : 'block' }}; width: 100%; height: 100%; object-fit: cover;">
+                            @if(! $activeIsIframe && $activeVideoUrl)
+                                <source id="activeCourseVideoSource" src="{{ $activeVideoUrl }}" type="video/mp4">
+                            @else
+                                <source id="activeCourseVideoSource" src="" type="video/mp4">
+                            @endif
+                            Your browser does not support HTML5 video.
+                        </video>
 
                         <!-- Anti-Piracy Watermark -->
                         <div id="coursePlayerDrmWatermark" class="player-floating-drm">
@@ -396,10 +414,35 @@
         currentLessonIdx = idx;
         const lesson = courseLessons[idx];
 
-        // Update Video Iframe
         const iframe = document.getElementById('activeCourseIframe');
-        if (iframe && lesson.embed_url) {
-            iframe.src = lesson.embed_url;
+        const videoEl = document.getElementById('activeCourseVideo');
+        const videoSrc = document.getElementById('activeCourseVideoSource');
+        const isIframe = lesson.is_iframe !== false;
+
+        if (isIframe) {
+            if (videoEl) {
+                videoEl.pause();
+                videoEl.style.display = 'none';
+            }
+            if (iframe) {
+                iframe.src = lesson.embed_url || '';
+                iframe.style.display = 'block';
+            }
+        } else {
+            if (iframe) {
+                iframe.src = '';
+                iframe.style.display = 'none';
+            }
+            if (videoEl) {
+                if (lesson.thumbnail_image) {
+                    videoEl.poster = lesson.thumbnail_image;
+                }
+                if (videoSrc) {
+                    videoSrc.src = lesson.video_url || '';
+                }
+                videoEl.load();
+                videoEl.style.display = 'block';
+            }
         }
 
         // Update Title & Duration
