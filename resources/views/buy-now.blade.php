@@ -152,10 +152,11 @@
                             name="phone" 
                             id="phoneInput" 
                             required 
-                            placeholder="Enter your phone number" 
+                            placeholder="Enter 10-digit mobile number" 
                             value="{{ $prefillPhone }}"
                             class="form-input-field"
                         >
+                        <div id="phoneValidationFeedback" style="font-size: 0.78rem; font-weight: 700; margin-top: 4px; display: none;"></div>
                     </div>
 
                     <!-- Email Address -->
@@ -168,10 +169,11 @@
                             name="email" 
                             id="emailInput" 
                             required 
-                            placeholder="Enter your email address" 
+                            placeholder="Enter your valid email address" 
                             value="{{ $prefillEmail }}"
                             class="form-input-field"
                         >
+                        <div id="emailValidationFeedback" style="font-size: 0.78rem; font-weight: 700; margin-top: 4px; display: none;"></div>
                     </div>
 
                     @if($userLoggedIn)
@@ -1013,11 +1015,95 @@
         }
     }
 
+    function isValidEmailAddress(val) {
+        const email = (val || '').trim().toLowerCase();
+        if (!email || email.includes('..')) return false;
+        const re = /^[a-z0-9](?:[a-z0-9._%+\-]*[a-z0-9])?@[a-z0-9](?:[a-z0-9\-]*(?:\.[a-z0-9\-]+)+)$/i;
+        if (!re.test(email)) return false;
+        const domain = email.split('@')[1] || '';
+        const tld = domain.split('.').pop() || '';
+        const blockedTlds = ['invalid', 'local', 'localhost', 'test', 'example', 'arpa', 'con', 'comm', 'cmo', 'ocm', 'gmial'];
+        const disposable = ['mailinator.com', 'yopmail.com', 'tempmail.com', 'temp-mail.org', 'guerrillamail.com', '10minutemail.com', 'trashmail.com', 'fakeinbox.com'];
+        const typos = ['gamil.com', 'gmial.com', 'gmal.com', 'gmaill.com', 'gnail.com', 'gmail.con', 'gmail.co', 'yaho.com', 'yahooo.com', 'outlok.com', 'hotmal.com'];
+        return /^[a-z]{2,15}$/i.test(tld) && !blockedTlds.includes(tld) && !disposable.includes(domain) && !typos.includes(domain);
+    }
+
+    function isValidPhoneNumber(val) {
+        const compact = (val || '').trim().replace(/[\s\-\(\)\.]+/g, '');
+        if (!/^\+?\d+$/.test(compact)) return false;
+        let tenDigit = null;
+        if (compact.startsWith('+91')) tenDigit = compact.slice(3);
+        else if (!compact.startsWith('+') && compact.length === 12 && compact.startsWith('91')) tenDigit = compact.slice(2);
+        else if (!compact.startsWith('+') && compact.length === 11 && compact.startsWith('0')) tenDigit = compact.slice(1);
+        else if (!compact.startsWith('+') && compact.length === 10) tenDigit = compact;
+
+        if (tenDigit !== null) {
+            const dummy = ['0000000000','1111111111','2222222222','3333333333','4444444444','5555555555','6666666666','7777777777','8888888888','9999999999','1234567890','0123456789'];
+            return /^[6-9]\d{9}$/.test(tenDigit) && !dummy.includes(tenDigit);
+        }
+        return compact.startsWith('+') && /^\+[1-9]\d{9,14}$/.test(compact);
+    }
+
+    function updateCheckoutFieldFeedback(inputEl, fbEl, valid, validText, invalidText) {
+        if (!inputEl || !fbEl) return;
+        if (!inputEl.value.trim()) {
+            fbEl.style.display = 'none';
+            inputEl.style.borderColor = '';
+            return;
+        }
+        fbEl.style.display = 'block';
+        if (valid) {
+            fbEl.style.color = '#059669';
+            fbEl.innerText = '✓ ' + validText;
+            inputEl.style.borderColor = '#10b981';
+        } else {
+            fbEl.style.color = '#dc2626';
+            fbEl.innerText = '⚠️ ' + invalidText;
+            inputEl.style.borderColor = '#ef4444';
+        }
+    }
+
     document.addEventListener('DOMContentLoaded', function() {
         const urlParams = new URLSearchParams(window.location.search);
         const pkgParam = urlParams.get('package');
         if (pkgParam && allPackagesData[pkgParam.toLowerCase()]) {
             selectPackage(pkgParam.toLowerCase());
+        }
+
+        const phoneInput = document.getElementById('phoneInput');
+        const emailInput = document.getElementById('emailInput');
+        const phoneFb = document.getElementById('phoneValidationFeedback');
+        const emailFb = document.getElementById('emailValidationFeedback');
+        const form = document.getElementById('mainCheckoutForm');
+
+        if (phoneInput) {
+            phoneInput.addEventListener('input', () => {
+                updateCheckoutFieldFeedback(phoneInput, phoneFb, isValidPhoneNumber(phoneInput.value), 'Valid Mobile Number', 'Kripya valid 10-digit mobile number dalein (6-9 se start)');
+            });
+        }
+        if (emailInput) {
+            emailInput.addEventListener('input', () => {
+                updateCheckoutFieldFeedback(emailInput, emailFb, isValidEmailAddress(emailInput.value), 'Valid Email Address', 'Kripya valid Email Address dalein');
+            });
+        }
+        if (form) {
+            form.addEventListener('submit', function(e) {
+                const okPhone = phoneInput ? isValidPhoneNumber(phoneInput.value) : true;
+                const okEmail = emailInput ? isValidEmailAddress(emailInput.value) : true;
+
+                if (!okPhone) {
+                    e.preventDefault();
+                    updateCheckoutFieldFeedback(phoneInput, phoneFb, false, '', 'Valid 10-digit mobile number dalein tabhi process aage badhega');
+                    phoneInput.focus();
+                    return false;
+                }
+                if (!okEmail) {
+                    e.preventDefault();
+                    updateCheckoutFieldFeedback(emailInput, emailFb, false, '', 'Valid Email Address dalein tabhi process aage badhega');
+                    emailInput.focus();
+                    return false;
+                }
+            });
         }
     });
 </script>

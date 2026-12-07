@@ -121,6 +121,14 @@
                             <span>🔑 Reset Password</span>
                         </button>
 
+                        @if((Auth::user()?->role ?? session('user.role')) === 'super_admin')
+                            <button type="button"
+                                    onclick="openEditEmailModal('{{ $user->id }}', '{{ addslashes($user->name) }}', '{{ addslashes($user->email) }}', '{{ addslashes($user->phone ?? '') }}')"
+                                    style="background: #eff6ff; border: 1.5px solid #93c5fd; color: #1d4ed8; font-size: 0.84rem; font-weight: 800; padding: 8px 14px; border-radius: 10px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
+                                <span>✉️ Change Email ID</span>
+                            </button>
+                        @endif
+
                         @if($user->payment_status !== 'paid' || !str_contains(strtolower($user->kyc_status ?? ''), 'verified'))
                             <form method="POST" action="{{ route('admin.users.verify-account', $user->id) }}" style="margin: 0;">
                                 @csrf
@@ -614,6 +622,45 @@
     </div>
 </div>
 
+<!-- Super Admin ONLY: Change User Email ID Modal -->
+<div id="editEmailModal" style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.65); z-index: 9999; align-items: center; justify-content: center; backdrop-filter: blur(4px); padding: 1rem;">
+    <div style="background: #ffffff; border-radius: 18px; width: 100%; max-width: 440px; padding: 1.8rem; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25); position: relative;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.2rem;">
+            <div>
+                <span style="font-size: 0.72rem; font-weight: 800; color: #1d4ed8; text-transform: uppercase;">SUPER ADMIN ONLY</span>
+                <h3 style="margin: 0; font-size: 1.2rem; font-weight: 800; color: #0f172a;">Change Email ID</h3>
+            </div>
+            <button type="button" onclick="closeEditEmailModal()" style="background: none; border: none; font-size: 1.5rem; color: #94a3b8; cursor: pointer;">&times;</button>
+        </div>
+
+        <p style="font-size: 0.86rem; color: #64748b; margin: 0 0 1rem;">
+            Account: <strong id="editEmailModalUserName" style="color: #0f172a;"></strong>
+        </p>
+
+        <form method="POST" id="editEmailForm" action="">
+            @csrf
+            <div style="margin-bottom: 1rem;">
+                <label style="display: block; font-size: 0.82rem; font-weight: 800; color: #1e293b; margin-bottom: 0.4rem;">
+                    Valid Email ID <span style="color: #ef4444;">*</span>
+                </label>
+                <input type="email" name="email" id="editEmailModalInput" required placeholder="valid@gmail.com" style="width: 100%; box-sizing: border-box; padding: 0.7rem 0.9rem; border: 1.5px solid #cbd5e1; border-radius: 10px; font-size: 0.92rem; outline: none;">
+            </div>
+
+            <div style="margin-bottom: 1.2rem;">
+                <label style="display: block; font-size: 0.82rem; font-weight: 800; color: #1e293b; margin-bottom: 0.4rem;">
+                    Mobile Number (Optional)
+                </label>
+                <input type="tel" name="phone" id="editPhoneModalInput" placeholder="9876543210" style="width: 100%; box-sizing: border-box; padding: 0.7rem 0.9rem; border: 1.5px solid #cbd5e1; border-radius: 10px; font-size: 0.92rem; outline: none;">
+            </div>
+
+            <div style="display: flex; gap: 10px; justify-content: flex-end;">
+                <button type="button" onclick="closeEditEmailModal()" style="background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; padding: 0.65rem 1.2rem; border-radius: 8px; font-weight: 700; cursor: pointer;">Cancel</button>
+                <button type="submit" style="background: #1d4ed8; color: #ffffff; border: none; padding: 0.65rem 1.3rem; border-radius: 8px; font-weight: 800; cursor: pointer;">Save Valid Email</button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <script>
     function openPasswordResetModal(userId, userName) {
         const modal = document.getElementById('passwordResetModal');
@@ -632,6 +679,25 @@
 
     function closePasswordResetModal() {
         const modal = document.getElementById('passwordResetModal');
+        if (modal) modal.style.display = 'none';
+    }
+
+    function openEditEmailModal(userId, userName, currentEmail, currentPhone) {
+        const modal = document.getElementById('editEmailModal');
+        const form = document.getElementById('editEmailForm');
+        const nameSpan = document.getElementById('editEmailModalUserName');
+        const emailInput = document.getElementById('editEmailModalInput');
+        const phoneInput = document.getElementById('editPhoneModalInput');
+
+        if (form) form.action = '{{ url("/admin/users") }}/' + userId + '/update-email';
+        if (nameSpan) nameSpan.textContent = userName;
+        if (emailInput) emailInput.value = currentEmail || '';
+        if (phoneInput) phoneInput.value = currentPhone || '';
+        if (modal) modal.style.display = 'flex';
+    }
+
+    function closeEditEmailModal() {
+        const modal = document.getElementById('editEmailModal');
         if (modal) modal.style.display = 'none';
     }
 

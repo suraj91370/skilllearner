@@ -35,6 +35,7 @@ use App\Models\User;
 use App\Models\UserCourse;
 use App\Models\Video;
 use App\Services\CommissionService;
+use App\Services\ContactValidationService;
 use App\Services\EmailNotificationService;
 use App\Services\PackageService;
 use Carbon\Carbon;
@@ -1116,6 +1117,9 @@ Route::middleware(['role:super_admin'])->prefix('admin')->group(function () {
 
     Route::get('/activity-logs', [RoleController::class, 'activityLogs'])->name('admin.activity-logs');
 
+    // Super Admin Only: Change User Email ID
+    Route::post('/users/{user}/update-email', [AdminController::class, 'updateUserEmail'])->name('admin.users.update-email');
+
     // Super Admin System Settings Center
     Route::get('/settings', [AdminController::class, 'settings'])->name('admin.settings');
     Route::post('/settings', [AdminController::class, 'updateSettings'])->name('admin.settings.update');
@@ -1376,12 +1380,23 @@ Route::post('/checkout/login', function (Request $request) {
     $refParam = $request->input('ref', 'SKL-ADMIN');
 
     $field = 'email';
-    if (filter_var($username, FILTER_VALIDATE_EMAIL)) {
+    if (str_contains($username, '@')) {
+        $emailCheck = ContactValidationService::validateEmail($username, checkDns: false);
+        if (! $emailCheck['valid']) {
+            return redirect('/buy-now?package='.urlencode($packageParam).'&ref='.urlencode($refParam))
+                ->with('error', $emailCheck['message']);
+        }
         $field = 'email';
-    } elseif (preg_match('/^[0-9+\s\-]{7,20}$/', $username)) {
-        $field = 'phone';
+        $username = $emailCheck['normalized'];
     } elseif (str_starts_with(strtoupper($username), 'SKL-') || str_starts_with(strtoupper($username), 'SL-')) {
         $field = 'affiliate_id';
+    } elseif (preg_match('/^[\d+\s\-\(\)\.]{3,25}$/', $username)) {
+        $phoneCheck = ContactValidationService::validatePhone($username);
+        if (! $phoneCheck['valid']) {
+            return redirect('/buy-now?package='.urlencode($packageParam).'&ref='.urlencode($refParam))
+                ->with('error', $phoneCheck['message']);
+        }
+        $field = 'phone';
     } else {
         $matched = User::where('email', $username)->orWhere('affiliate_id', $username)->orWhere('phone', $username)->first();
         if ($matched) {
@@ -1414,6 +1429,28 @@ Route::post('/checkout/login', function (Request $request) {
 
             return redirect('/buy-now?package='.urlencode($packageParam).'&ref='.urlencode($refParam))
                 ->with('error', '⚠️ Aapka account activate nahi hai (Payment Pending). Jab tak aapka payment verify nahi hota ya superadmin access nahi dete, tab tak aap login nahi kar sakte.');
+        }
+
+        $storedEmailCheck = ContactValidationService::validateEmail((string) $user->email, checkDns: ! $isAdminOrStaff);
+        if (! $storedEmailCheck['valid']) {
+            Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            return redirect('/buy-now?package='.urlencode($packageParam).'&ref='.urlencode($refParam))
+                ->with('error', '⚠️ Aapki account Email ID valid nahi hai. Kripya Super Admin se apni Email ID update karwayein.');
+        }
+
+        if (! empty($user->phone)) {
+            $storedPhoneCheck = ContactValidationService::validatePhone((string) $user->phone);
+            if (! $storedPhoneCheck['valid']) {
+                Auth::logout();
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
+
+                return redirect('/buy-now?package='.urlencode($packageParam).'&ref='.urlencode($refParam))
+                    ->with('error', '⚠️ Aapka account Mobile Number valid nahi hai. Kripya Super Admin se apna number update karwayein.');
+            }
         }
 
         $request->session()->regenerate();
@@ -1465,6 +1502,18 @@ Route::post('/process-buy-now', function (Request $request) {
     $name = trim((string) $request->input('name'));
     $phone = trim((string) $request->input('phone'));
     $email = strtolower(trim((string) $request->input('email')));
+
+    $emailCheck = ContactValidationService::validateEmail($email);
+    if (! $emailCheck['valid']) {
+        return back()->withInput()->withErrors(['email' => $emailCheck['message']])->with('error', $emailCheck['message']);
+    }
+    $email = $emailCheck['normalized'];
+
+    $phoneCheck = ContactValidationService::validatePhone($phone);
+    if (! $phoneCheck['valid']) {
+        return back()->withInput()->withErrors(['phone' => $phoneCheck['message']])->with('error', $phoneCheck['message']);
+    }
+    $phone = $phoneCheck['normalized'];
     $password = (string) $request->input('password');
     $packageKey = strtolower(trim((string) $request->input('package', 'advance')));
     $referralCode = trim((string) $request->input('referral_code', ''));

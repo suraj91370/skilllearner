@@ -17,7 +17,7 @@
             </div>
         @endif
 
-        <form method="POST" action="{{ url('/register-user') }}">
+        <form method="POST" action="{{ url('/register-user') }}" id="registerForm">
             @csrf
             
             <!-- Sponsor ID -->
@@ -98,14 +98,16 @@
                 </div>
                 <div class="form-group">
                     <label>WhatsApp Number</label>
-                    <input type="tel" name="phone" class="form-control" placeholder="9876543210" required>
+                    <input type="tel" name="phone" id="registerPhoneInput" class="form-control" placeholder="9876543210" value="{{ old('phone') }}" required>
+                    <div id="registerPhoneFeedback" style="font-size: 0.78rem; font-weight: 700; margin-top: 4px; display: none;"></div>
                 </div>
             </div>
 
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.2rem; text-align: left;">
                 <div class="form-group">
                     <label>Email Address</label>
-                    <input type="email" name="email" class="form-control" placeholder="suraj@example.com" required>
+                    <input type="email" name="email" id="registerEmailInput" class="form-control" placeholder="suraj@example.com" value="{{ old('email') }}" required>
+                    <div id="registerEmailFeedback" style="font-size: 0.78rem; font-weight: 700; margin-top: 4px; display: none;"></div>
                 </div>
                 <div class="form-group">
                     <label>Create Password</label>
@@ -262,6 +264,75 @@
             btn.innerText = 'Enroll in ' + packageName;
         }
     }
+
+    function isValidRegisterEmail(val) {
+        const email = (val || '').trim().toLowerCase();
+        if (!email || email.includes('..')) return false;
+        const re = /^[a-z0-9](?:[a-z0-9._%+\-]*[a-z0-9])?@[a-z0-9](?:[a-z0-9\-]*(?:\.[a-z0-9\-]+)+)$/i;
+        if (!re.test(email)) return false;
+        const domain = email.split('@')[1] || '';
+        const tld = domain.split('.').pop() || '';
+        const blockedTlds = ['invalid', 'local', 'localhost', 'test', 'example', 'arpa', 'con', 'comm', 'cmo', 'ocm', 'gmial'];
+        const disposable = ['mailinator.com', 'yopmail.com', 'tempmail.com', 'temp-mail.org', 'guerrillamail.com', '10minutemail.com', 'trashmail.com', 'fakeinbox.com'];
+        const typos = ['gamil.com', 'gmial.com', 'gmal.com', 'gmaill.com', 'gnail.com', 'gmail.con', 'gmail.co', 'yaho.com', 'yahooo.com', 'outlok.com', 'hotmal.com'];
+        return /^[a-z]{2,15}$/i.test(tld) && !blockedTlds.includes(tld) && !disposable.includes(domain) && !typos.includes(domain);
+    }
+
+    function isValidRegisterPhone(val) {
+        const compact = (val || '').trim().replace(/[\s\-\(\)\.]+/g, '');
+        if (!/^\+?\d+$/.test(compact)) return false;
+        let tenDigit = null;
+        if (compact.startsWith('+91')) tenDigit = compact.slice(3);
+        else if (!compact.startsWith('+') && compact.length === 12 && compact.startsWith('91')) tenDigit = compact.slice(2);
+        else if (!compact.startsWith('+') && compact.length === 11 && compact.startsWith('0')) tenDigit = compact.slice(1);
+        else if (!compact.startsWith('+') && compact.length === 10) tenDigit = compact;
+
+        if (tenDigit !== null) {
+            const dummy = ['0000000000','1111111111','2222222222','3333333333','4444444444','5555555555','6666666666','7777777777','8888888888','9999999999','1234567890','0123456789'];
+            return /^[6-9]\d{9}$/.test(tenDigit) && !dummy.includes(tenDigit);
+        }
+        return compact.startsWith('+') && /^\+[1-9]\d{9,14}$/.test(compact);
+    }
+
+    document.addEventListener('DOMContentLoaded', function() {
+        const regForm = document.getElementById('registerForm');
+        const phoneInput = document.getElementById('registerPhoneInput');
+        const emailInput = document.getElementById('registerEmailInput');
+        const phoneFb = document.getElementById('registerPhoneFeedback');
+        const emailFb = document.getElementById('registerEmailFeedback');
+
+        const setFeedback = (inp, fb, ok, okMsg, errMsg) => {
+            if (!inp || !fb) return;
+            if (!inp.value.trim()) { fb.style.display = 'none'; inp.style.borderColor = ''; return; }
+            fb.style.display = 'block';
+            fb.style.color = ok ? '#05B396' : '#f87171';
+            fb.innerText = (ok ? '✓ ' : '⚠️ ') + (ok ? okMsg : errMsg);
+            inp.style.borderColor = ok ? '#05B396' : '#ef4444';
+        };
+
+        if (phoneInput) {
+            phoneInput.addEventListener('input', () => setFeedback(phoneInput, phoneFb, isValidRegisterPhone(phoneInput.value), 'Valid Mobile Number', 'Valid 10-digit mobile number dalein'));
+        }
+        if (emailInput) {
+            emailInput.addEventListener('input', () => setFeedback(emailInput, emailFb, isValidRegisterEmail(emailInput.value), 'Valid Email Address', 'Valid Email Address dalein'));
+        }
+        if (regForm) {
+            regForm.addEventListener('submit', function(e) {
+                if (phoneInput && !isValidRegisterPhone(phoneInput.value)) {
+                    e.preventDefault();
+                    setFeedback(phoneInput, phoneFb, false, '', 'Valid 10-digit mobile number dalein tabhi register hoga');
+                    phoneInput.focus();
+                    return false;
+                }
+                if (emailInput && !isValidRegisterEmail(emailInput.value)) {
+                    e.preventDefault();
+                    setFeedback(emailInput, emailFb, false, '', 'Valid Email Address dalein tabhi register hoga');
+                    emailInput.focus();
+                    return false;
+                }
+            });
+        }
+    });
 </script>
 @endpush
 @endsection
