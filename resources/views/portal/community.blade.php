@@ -4,13 +4,29 @@
 
 @section('content')
 <div class="student-portal-wrapper">
-    <!-- Top Mobile Quick Tab Slider -->
-    @include('portal.mobile-nav', ['active' => 'community'])
+    @if(Auth::check())
+        <!-- Top Mobile Quick Tab Slider -->
+        @include('portal.mobile-nav', ['active' => 'community'])
 
-    <!-- Main Portal Grid -->
-    <div class="portal-main-grid">
-        <!-- Left Sidebar Card -->
-        @include('portal.sidebar', ['active' => 'community'])
+        <!-- Main Portal Grid -->
+        <div class="portal-main-grid">
+            <!-- Left Sidebar Card -->
+            @include('portal.sidebar', ['active' => 'community'])
+    @else
+        <!-- Public Guest Showcase Container (No Demo User, No Portal Sidebar) -->
+        <div style="max-width: 1200px; margin: 0 auto; padding-top: 1.5rem;">
+            <div style="background: linear-gradient(135deg, #ecfdf5 0%, #f0f9ff 100%); border: 1.5px solid #a7f3d0; border-radius: 14px; padding: 1rem 1.4rem; margin-bottom: 1.5rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem;">
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <span style="font-size: 1.25rem;">🔒</span>
+                    <div style="font-size: 0.9rem; color: #0f172a; font-weight: 600;">
+                        You are viewing our <strong>Official Social Communities</strong>. Login to unlock your Student Dashboard, Courses &amp; Affiliate Tools.
+                    </div>
+                </div>
+                <a href="{{ route('login') }}" style="background: #05B396; color: #ffffff; padding: 0.55rem 1.2rem; border-radius: 8px; font-weight: 800; font-size: 0.85rem; text-decoration: none; white-space: nowrap; box-shadow: 0 3px 10px rgba(5,179,150,0.25);">
+                    Login to Account &rarr;
+                </a>
+            </div>
+    @endif
 
         <!-- Right Content Area -->
         <main class="portal-content-area">
