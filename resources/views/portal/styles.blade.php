@@ -734,13 +734,13 @@
             overflow-x: hidden !important;
         }
 
-        /* Hide desktop sidebar on mobile, show quick horizontal slider */
+        /* Hide desktop sidebar and mobile quick slider on mobile (Drawer toggle in header remains available) */
         .portal-sidebar-card {
             display: none !important;
         }
 
         .mobile-portal-nav {
-            display: block !important;
+            display: none !important;
         }
 
         .courses-cards-grid {
