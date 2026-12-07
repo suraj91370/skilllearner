@@ -2,7 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Video;
+use App\Models\VideoCompletion;
 use App\Services\PortalDataService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -56,14 +59,92 @@ class StudentCourseController extends Controller
 
         $activeLesson = $lessons[$lessonIndex] ?? ($lessons[0] ?? null);
 
+        $userId = Auth::id();
+        $lessonVideoIds = collect($lessons)->pluck('id')->filter()->map(fn ($id): int => (int) $id)->values()->all();
+        $watchedVideoIds = ($userId && ! empty($lessonVideoIds))
+            ? VideoCompletion::where('user_id', $userId)
+                ->whereIn('video_id', $lessonVideoIds)
+                ->whereNotNull('completed_at')
+                ->pluck('video_id')
+                ->map(fn ($id): int => (int) $id)
+                ->values()
+                ->all()
+            : [];
+
+        $allVideosCompleted = count($lessonVideoIds) > 0 && count($watchedVideoIds) >= count($lessonVideoIds);
+
         return view('portal.course-player', [
             'course' => $course,
             'courses' => $courses,
             'lessons' => $lessons,
             'activeLesson' => $activeLesson,
             'activeLessonIndex' => $lessonIndex,
+            'watchedVideoIds' => $watchedVideoIds,
+            'allVideosCompleted' => $allVideosCompleted,
             'isSuperAdmin' => $isSuperAdmin,
             'active' => 'courses',
+        ]);
+    }
+
+    /**
+     * Mark a video lesson as watched/completed for the authenticated student.
+     */
+    public function markVideoCompleted(Request $request, Video $video): JsonResponse
+    {
+        $userId = Auth::id();
+        if (! $userId) {
+            return response()->json(['success' => false, 'message' => 'Authentication required.'], 401);
+        }
+
+        $watchedSeconds = max(0, (int) $request->input('watched_seconds', 0));
+
+        VideoCompletion::updateOrCreate(
+            [
+                'user_id' => $userId,
+                'video_id' => $video->id,
+            ],
+            [
+                'watched_seconds' => $watchedSeconds,
+                'completed_at' => now(),
+            ]
+        );
+
+        $courseSlug = trim((string) $request->input('course_slug', ''));
+        $watchedVideoIds = [];
+        $totalLessons = 1;
+        $allCompleted = true;
+
+        if ($courseSlug !== '') {
+            $userRole = Auth::user()?->role ?? session('user.role', 'user');
+            $isSuperAdmin = ($userRole === 'super_admin');
+            $course = PortalDataService::getCourseBySlug($courseSlug, ! $isSuperAdmin);
+            $lessonVideoIds = collect($course['lessons_list'] ?? [])
+                ->pluck('id')
+                ->filter()
+                ->map(fn ($id): int => (int) $id)
+                ->values()
+                ->all();
+
+            if (! empty($lessonVideoIds)) {
+                $totalLessons = count($lessonVideoIds);
+                $watchedVideoIds = VideoCompletion::where('user_id', $userId)
+                    ->whereIn('video_id', $lessonVideoIds)
+                    ->whereNotNull('completed_at')
+                    ->pluck('video_id')
+                    ->map(fn ($id): int => (int) $id)
+                    ->values()
+                    ->all();
+                $allCompleted = count($watchedVideoIds) >= $totalLessons;
+            }
+        }
+
+        return response()->json([
+            'success' => true,
+            'video_id' => $video->id,
+            'watched_video_ids' => $watchedVideoIds,
+            'completed_count' => count($watchedVideoIds),
+            'total_lessons' => $totalLessons,
+            'all_completed' => $allCompleted,
         ]);
     }
 

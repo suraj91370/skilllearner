@@ -970,6 +970,7 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/social-community', [SocialCommunityController::class, 'index'])->name('portal.community');
     Route::get('/my-courses', [StudentCourseController::class, 'index'])->name('portal.courses');
     Route::get('/my-courses/{slug}', [StudentCourseController::class, 'show'])->name('portal.courses.show');
+    Route::post('/my-courses/videos/{video}/complete', [StudentCourseController::class, 'markVideoCompleted'])->name('portal.courses.video.complete');
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('portal.dashboard');
     Route::get('/simulate-sale', [DashboardController::class, 'simulateSale'])->name('portal.simulate-sale');
     Route::get('/profile', [ProfileController::class, 'index'])->name('portal.profile');

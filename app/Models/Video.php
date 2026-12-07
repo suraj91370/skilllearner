@@ -91,7 +91,7 @@ class Video extends Model
 
         // YouTube Watch URL or Short URL
         if (preg_match('/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([a-zA-Z0-9_-]+)/i', $url, $matches)) {
-            return 'https://www.youtube.com/embed/'.$matches[1].'?autoplay=1&rel=0';
+            return 'https://www.youtube.com/embed/'.$matches[1].'?autoplay=1&rel=0&enablejsapi=1';
         }
 
         // Vimeo URL
