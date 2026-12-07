@@ -43,7 +43,7 @@
                 @endif
 
                 <!-- Page Header Title -->
-                <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem;">
+                {{-- <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem;">
                     <div>
                         <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px;">
                             <span style="font-size: 1.4rem;">🏖️</span>
@@ -64,7 +64,7 @@
                             </span>
                         </div>
                     @endif
-                </div>
+                </div> --}}
 
                 @if(empty($qualifications) || $qualifications->count() === 0)
                     <!-- Empty State: No qualification found! -->
