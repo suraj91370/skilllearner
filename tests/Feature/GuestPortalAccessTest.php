@@ -8,18 +8,13 @@ use Tests\TestCase;
 
 class GuestPortalAccessTest extends TestCase
 {
-    public function test_guest_viewing_social_community_does_not_auto_login_as_demo_user_or_show_sidebar(): void
+    public function test_guest_cannot_view_social_community_and_is_redirected_to_login(): void
     {
         $response = $this->get('/social-community');
 
-        $response->assertStatus(200);
+        $response->assertRedirect(route('login'));
         $this->assertGuest();
         $this->assertFalse(session()->has('user'));
-        $response->assertSee('Official Social Communities');
-        $response->assertSee('Login to Account');
-        $response->assertDontSee('Demo User');
-        $response->assertDontSee('<aside class="portal-sidebar-card">', false);
-        $response->assertDontSee('<div class="sidebar-role-header">', false);
     }
 
     public function test_guest_viewing_affiliate_training_does_not_auto_login_as_demo_user_or_show_sidebar(): void
@@ -39,6 +34,7 @@ class GuestPortalAccessTest extends TestCase
     public function test_guest_cannot_open_any_other_portal_pages(): void
     {
         $protectedRoutes = [
+            '/social-community',
             '/dashboard',
             '/my-courses',
             '/profile',

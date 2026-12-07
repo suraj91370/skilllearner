@@ -1,5 +1,6 @@
 User-agent: *
 Disallow: /admin
+Disallow: /social-community
 Disallow: /dashboard
 Disallow: /my-courses
 Disallow: /classroom
