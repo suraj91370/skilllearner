@@ -112,6 +112,18 @@
                         Billing Details
                     </h2>
 
+                    <div style="background: #f0fdfa; border: 1px solid #99f6e4; border-radius: 8px; padding: 10px 12px; margin-bottom: 1.2rem; font-size: 0.88rem; color: #115e59;">
+                        @if($referralSponsor)
+                            Referral link shared by <strong>{{ $referralSponsor->name }}</strong>
+                            (Affiliate ID: <strong>{{ $referralSponsor->affiliate_id }}</strong>)
+                        @elseif($isDirectReferral)
+                            Referral source: <strong>SkillLearner Official (Direct)</strong>
+                        @else
+                            Referral code <strong>{{ $referralCode }}</strong> was not recognized.
+                            This enrollment will be tracked as a direct SkillLearner referral.
+                        @endif
+                    </div>
+
                     @php
                         $userLoggedIn = Auth::check() || session()->has('user.id');
                         $prefillName = old('name', Auth::user()->name ?? session('user.name', ''));

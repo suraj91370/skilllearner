@@ -416,7 +416,12 @@ class CashfreePaymentController extends Controller
             $user,
             initialStatus: 'Credited'
         );
-        Log::info('💳 [CASHFREE-GATEWAY] ✅ Commissions successfully calculated and credited to sponsor wallet!');
+        if (! $user->email_verified_at) {
+            EmailNotificationService::sendEmailVerificationLink($user);
+            Log::info("💳 [CASHFREE-GATEWAY] Referral commissions held pending email verification for User #{$user->id}");
+        } else {
+            Log::info('💳 [CASHFREE-GATEWAY] ✅ Commissions successfully calculated and credited to sponsor wallet!');
+        }
 
         // 4. Send branded welcome email notification
         try {

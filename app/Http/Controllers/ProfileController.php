@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use App\Services\ContactValidationService;
+use App\Services\EmailNotificationService;
 use App\Services\PortalDataService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -107,7 +108,7 @@ class ProfileController extends Controller
             }
             if ($updatedEmail !== null) {
                 $user->email = $updatedEmail;
-                $user->email_verified_at = now();
+                $user->email_verified_at = null;
             }
             if ($request->hasFile('avatar')) {
                 $path = $request->file('avatar')->store('avatars', 'public');
@@ -141,6 +142,10 @@ class ProfileController extends Controller
             $sessionUser['avatar'] = '/storage/'.$path;
         }
         session(['user' => $sessionUser]);
+
+        if ($user && $updatedEmail !== null) {
+            EmailNotificationService::sendEmailVerificationLink($user);
+        }
 
         return redirect()->back()->with('success', 'Profile details updated successfully!');
     }

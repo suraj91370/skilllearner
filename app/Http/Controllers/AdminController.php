@@ -127,25 +127,54 @@ class AdminController extends Controller
             return back()->with('error', 'Only Admins and Super Admins can verify payments and approve commissions.');
         }
 
+        $buyerUser = CommissionService::resolveBuyer($commission);
+        if (! $buyerUser) {
+            Log::warning('Commission approval refused because the buyer account is not linked.', [
+                'commission_id' => $commission->id,
+            ]);
+
+            return back()->with('error', 'This commission is not linked to a buyer account, so it cannot be safely credited.');
+        }
+
+        if (! CommissionService::markCommissionPaymentVerified($commission)) {
+            return back()->with('info', 'This commission is already processed or could not be linked to a buyer account.');
+        }
+
+        $buyerWasPending = $buyerUser->payment_status !== 'paid';
+        if ($buyerWasPending) {
+            $buyerUser->update(['payment_status' => 'paid']);
+
+            foreach (Course::all() as $course) {
+                UserCourse::firstOrCreate([
+                    'user_id' => $buyerUser->id,
+                    'course_id' => $course->id,
+                ], [
+                    'progress_percent' => 0,
+                ]);
+            }
+
+            EmailNotificationService::sendAccountCreated(
+                $buyerUser,
+                $commission->package_name,
+                notifyAdminCopy: true
+            );
+        }
+
+        if (! $buyerUser->email_verified_at) {
+            EmailNotificationService::sendEmailVerificationLink($buyerUser);
+
+            return back()->with('info', 'Payment is verified, but the referral commission is pending until the buyer verifies their email address.');
+        }
+
         $success = CommissionService::creditApprovedCommission($commission);
 
         if ($success) {
-            // Also activate the student/buyer's account so they can log in
-            $buyerCleanName = explode(' (via', $commission->buyer_name)[0];
-            $buyerUser = User::where('name', $buyerCleanName)
-                ->orWhere('name', 'like', "%{$buyerCleanName}%")
-                ->first();
-            if ($buyerUser && $buyerUser->payment_status !== 'paid') {
-                $buyerUser->update(['payment_status' => 'paid']);
-                EmailNotificationService::sendAccountCreated($buyerUser, $commission->package_name, notifyAdminCopy: true);
-            }
-
             $affiliateName = $commission->user?->name ?? 'Affiliate';
 
-            return back()->with('success', "✅ Payment verified! Account for {$buyerCleanName} has been activated, and ₹".number_format($commission->amount)." successfully credited to {$affiliateName}'s wallet.");
+            return back()->with('success', '✅ Payment verified! ₹'.number_format($commission->amount)." successfully credited to {$affiliateName}'s wallet.");
         }
 
-        return back()->with('info', "Commission #{$commission->id} was already credited.");
+        return back()->with('info', "Commission #{$commission->id} was already credited or is not eligible for release.");
     }
 
     /**
@@ -206,6 +235,33 @@ class AdminController extends Controller
         }
 
         $users = $query->get();
+        $sponsorIdentifiers = $users->pluck('sponsor_id')->filter()->unique()->values();
+        $sponsorsByIdentifier = [];
+
+        if ($sponsorIdentifiers->isNotEmpty()) {
+            $sponsors = User::query()
+                ->where(function ($sponsorQuery) use ($sponsorIdentifiers) {
+                    $sponsorQuery->whereIn('affiliate_id', $sponsorIdentifiers)
+                        ->orWhereIn('email', $sponsorIdentifiers)
+                        ->orWhereIn('phone', $sponsorIdentifiers);
+                })
+                ->get(['id', 'name', 'email', 'phone', 'affiliate_id']);
+
+            foreach ($sponsors as $sponsor) {
+                $identifiers = [
+                    $sponsor->affiliate_id,
+                    $sponsor->email,
+                    $sponsor->phone,
+                    (string) $sponsor->id,
+                    'SL-'.$sponsor->id,
+                    'SKL-'.$sponsor->id,
+                ];
+
+                foreach (array_filter($identifiers) as $identifier) {
+                    $sponsorsByIdentifier[$identifier] = $sponsor;
+                }
+            }
+        }
 
         $counts = [
             'total' => User::count(),
@@ -218,6 +274,7 @@ class AdminController extends Controller
 
         return view('admin.users', [
             'users' => $users,
+            'sponsorsByIdentifier' => $sponsorsByIdentifier,
             'counts' => $counts,
             'currentFilter' => $roleFilter ?? ($statusFilter ?? 'all'),
             'search' => $search,
@@ -385,7 +442,7 @@ class AdminController extends Controller
 
         $updateData = [
             'email' => $newEmail,
-            'email_verified_at' => now(),
+            'email_verified_at' => null,
         ];
 
         $newPhone = null;
@@ -400,6 +457,7 @@ class AdminController extends Controller
 
         $oldEmail = $user->email;
         $user->update($updateData);
+        $user->forceFill(['email_verified_at' => null])->save();
 
         if (! empty($oldEmail) && $oldEmail !== $newEmail) {
             Order::where('user_id', $user->id)
@@ -426,7 +484,9 @@ class AdminController extends Controller
             $request
         );
 
-        return back()->with('success', "✉️ Email ID for '{$user->name}' successfully updated to: {$newEmail}");
+        EmailNotificationService::sendEmailVerificationLink($user);
+
+        return back()->with('success', "✉️ Email ID for '{$user->name}' updated. A verification link was sent to {$newEmail}.");
     }
 
     /**
@@ -459,11 +519,11 @@ class AdminController extends Controller
         }
 
         // Credit any pending commissions for this buyer
-        $pendingComms = Commission::where('buyer_name', 'like', "%{$user->name}%")
-            ->where('status', 'Pending')
-            ->get();
-        foreach ($pendingComms as $comm) {
-            CommissionService::creditApprovedCommission($comm);
+        CommissionService::markPendingCommissionsPaymentVerifiedForBuyer($user);
+        CommissionService::creditPendingCommissionsForBuyer($user);
+
+        if (! $user->email_verified_at) {
+            EmailNotificationService::sendEmailVerificationLink($user);
         }
 
         ActivityLog::record(
@@ -607,6 +667,10 @@ class AdminController extends Controller
                 $user,
                 initialStatus: 'Credited'
             );
+
+            if (! $user->email_verified_at) {
+                EmailNotificationService::sendEmailVerificationLink($user);
+            }
         }
 
         // 6. Record Audit Log
@@ -798,11 +862,11 @@ class AdminController extends Controller
 
         $emailNote = '';
         if ($newStatus === 'paid') {
-            $pendingComms = Commission::where('buyer_name', 'like', "%{$user->name}%")
-                ->where('status', 'Pending')
-                ->get();
-            foreach ($pendingComms as $comm) {
-                CommissionService::creditApprovedCommission($comm);
+            CommissionService::markPendingCommissionsPaymentVerifiedForBuyer($user);
+            CommissionService::creditPendingCommissionsForBuyer($user);
+
+            if (! $user->email_verified_at) {
+                EmailNotificationService::sendEmailVerificationLink($user);
             }
 
             // Send Welcome / Activation email
@@ -2122,14 +2186,12 @@ class AdminController extends Controller
                 ]);
             }
 
-            // Distribute 2-tier commissions in Credited status
-            CommissionService::processSale(
-                $order->package_name,
-                $user->name,
-                $user->sponsor_id ?? 'SL-ADMIN',
-                $user,
-                initialStatus: 'Credited'
-            );
+            CommissionService::markPendingCommissionsPaymentVerifiedForBuyer($user);
+            CommissionService::creditPendingCommissionsForBuyer($user);
+
+            if (! $user->email_verified_at) {
+                EmailNotificationService::sendEmailVerificationLink($user);
+            }
 
             // Send Welcome / Activation Email to user & admin copy
             $mailSent = EmailNotificationService::sendAccountCreated($user, $order->package_name, notifyAdminCopy: true);
