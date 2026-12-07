@@ -13,7 +13,7 @@
             <!-- Left Sidebar Card -->
             @include('portal.sidebar', ['active' => 'community'])
     @else
-        <!-- Public Guest Showcase Container (No Demo User, No Portal Sidebar) -->
+        <!-- Public Guest Showcase Container -->
         <div style="max-width: 1200px; margin: 0 auto; padding-top: 1.5rem;">
             <div style="background: linear-gradient(135deg, #ecfdf5 0%, #f0f9ff 100%); border: 1.5px solid #a7f3d0; border-radius: 14px; padding: 1rem 1.4rem; margin-bottom: 1.5rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem;">
                 <div style="display: flex; align-items: center; gap: 10px;">

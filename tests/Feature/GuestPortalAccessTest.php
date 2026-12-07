@@ -18,7 +18,8 @@ class GuestPortalAccessTest extends TestCase
         $response->assertSee('Official Social Communities');
         $response->assertSee('Login to Account');
         $response->assertDontSee('Demo User');
-        $response->assertDontSee('portal-sidebar-card');
+        $response->assertDontSee('<aside class="portal-sidebar-card">', false);
+        $response->assertDontSee('<div class="sidebar-role-header">', false);
     }
 
     public function test_guest_viewing_affiliate_training_does_not_auto_login_as_demo_user_or_show_sidebar(): void
@@ -31,7 +32,8 @@ class GuestPortalAccessTest extends TestCase
         $response->assertSee('Elite Affiliate Training Center');
         $response->assertSee('Login to Account');
         $response->assertDontSee('Demo User');
-        $response->assertDontSee('portal-sidebar-card');
+        $response->assertDontSee('<aside class="portal-sidebar-card">', false);
+        $response->assertDontSee('<div class="sidebar-role-header">', false);
     }
 
     public function test_guest_cannot_open_any_other_portal_pages(): void
@@ -76,11 +78,11 @@ class GuestPortalAccessTest extends TestCase
 
         $communityResponse = $this->actingAs($user)->get('/social-community');
         $communityResponse->assertStatus(200);
-        $communityResponse->assertSee('portal-sidebar-card');
+        $communityResponse->assertSee('<aside class="portal-sidebar-card">', false);
         $communityResponse->assertSee($user->name);
 
         $trainingResponse = $this->actingAs($user)->get('/affiliate-training');
         $trainingResponse->assertStatus(200);
-        $trainingResponse->assertSee('portal-sidebar-card');
+        $trainingResponse->assertSee('<aside class="portal-sidebar-card">', false);
     }
 }
