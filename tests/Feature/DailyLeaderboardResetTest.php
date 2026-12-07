@@ -92,8 +92,10 @@ class DailyLeaderboardResetTest extends TestCase
             ]
         );
 
-        // Visit /leaderboard
-        $response = $this->get('/leaderboard');
+        // Visit /leaderboard as an authenticated user
+        $yesterdayUser->payment_status = 'paid';
+        $yesterdayUser->save(['timestamps' => false]);
+        $response = $this->actingAs($yesterdayUser)->get('/leaderboard');
         $response->assertStatus(200);
 
         // In TODAY'S LEADERBOARD, Old Earner Yesterday should NOT be listed as having today's earnings
@@ -117,6 +119,7 @@ class DailyLeaderboardResetTest extends TestCase
             'role' => 'user',
             'affiliate_id' => 'SL-TODAY-'.rand(1000, 9999),
             'active_package' => 'Infinity Package',
+            'payment_status' => 'paid',
             'today_earning' => 5500.00,
             'total_earning' => 5500.00,
         ]);
@@ -132,7 +135,7 @@ class DailyLeaderboardResetTest extends TestCase
             'created_at' => $todayNow,
         ]);
 
-        $response = $this->get('/leaderboard');
+        $response = $this->actingAs($todayUser)->get('/leaderboard');
         $response->assertStatus(200);
 
         $dailyData = $response->viewData('dailyLeaderboard');

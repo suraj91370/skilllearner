@@ -1,2 +1,18 @@
 User-agent: *
-Disallow:
+Disallow: /admin
+Disallow: /dashboard
+Disallow: /my-courses
+Disallow: /classroom
+Disallow: /videos
+Disallow: /profile
+Disallow: /kyc
+Disallow: /affiliate-link
+Disallow: /active-referrals
+Disallow: /passive-referrals
+Disallow: /my-payout
+Disallow: /leaderboard
+Disallow: /qualification
+Disallow: /marketing-tool
+Disallow: /webinars
+Disallow: /live-offers
+Disallow: /orders

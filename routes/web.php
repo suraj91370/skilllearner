@@ -958,41 +958,45 @@ MAIL_FROM_NAME="SkillLearner"</pre>
 Route::get('/logout', [AuthController::class, 'logout'])->name('logout');
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout.perform');
 
-// 7. Student Portal & Affiliate Center Routes (Dedicated Controllers & Blade Views)
-Route::get('/my-courses', [StudentCourseController::class, 'index'])->name('portal.courses');
-Route::get('/my-courses/{slug}', [StudentCourseController::class, 'show'])->name('portal.courses.show');
-Route::get('/dashboard', [DashboardController::class, 'index'])->name('portal.dashboard');
-Route::get('/simulate-sale', [DashboardController::class, 'simulateSale'])->name('portal.simulate-sale');
-Route::get('/profile', [ProfileController::class, 'index'])->name('portal.profile');
-Route::post('/profile', [ProfileController::class, 'update'])->name('portal.profile.update');
-Route::post('/profile/password', [ProfileController::class, 'updatePassword'])->name('portal.profile.password');
+// 7. Publicly Viewable Showcase Pages (Viewable without Demo User login or portal sidebar)
 Route::get('/social-community', [SocialCommunityController::class, 'index'])->name('portal.community');
-Route::get('/kyc', [KycController::class, 'index'])->name('portal.kyc');
-Route::post('/kyc', [KycController::class, 'update'])->name('portal.kyc.update');
-Route::get('/affiliate-link', [AffiliateLinkController::class, 'index'])->name('portal.affiliate-link');
-Route::get('/active-referrals', [ReferralController::class, 'activeReferrals'])->name('portal.active-referrals');
-Route::get('/passive-referrals', [ReferralController::class, 'passiveReferrals'])->name('portal.passive-referrals');
-Route::get('/active-referral', fn () => redirect()->route('portal.active-referrals'));
-Route::get('/passive-referral', fn () => redirect()->route('portal.passive-referrals'));
-Route::get('/token-purchases', fn () => redirect()->route('portal.active-referrals'));
-Route::get('/certificates', fn () => redirect()->route('portal.courses'));
-Route::get('/team-leaderboard', fn () => redirect()->route('portal.leaderboard'));
 Route::get('/affiliate-training', [AffiliateTrainingController::class, 'index'])->name('portal.training');
-Route::get('/marketing-tool', [MarketingToolController::class, 'index'])->name('portal.marketing');
-Route::get('/marketing-tool/{tool}/download', [MarketingToolController::class, 'download'])->name('portal.marketing.download');
-Route::get('/my-payout', [PayoutController::class, 'index'])->name('portal.payout');
-Route::post('/payout-request', [PayoutController::class, 'requestPayout'])->name('portal.payout-request');
-Route::get('/leaderboard', [LeaderboardController::class, 'index'])->name('portal.leaderboard');
-Route::get('/qualification', [QualificationController::class, 'index'])->name('portal.qualification');
-Route::get('/qualification/{qualification}/download', [QualificationController::class, 'download'])->name('portal.qualification.download');
-Route::get('/orders/{order}/invoice', [AdminController::class, 'downloadInvoice'])->name('orders.invoice');
 Route::get('/blogs', [ContentManagementController::class, 'publicBlogs'])->name('blogs.index');
 Route::get('/blogs/{slug}', [ContentManagementController::class, 'publicBlogShow'])->name('blogs.show');
 Route::get('/announcements', fn () => redirect()->route('blogs.index'));
-Route::get('/webinars', [WebinarController::class, 'index'])->name('portal.webinars');
-Route::get('/webinars/{webinar}/download', [WebinarController::class, 'download'])->name('portal.webinars.download');
-Route::get('/live-offers', [LiveOfferController::class, 'index'])->name('portal.live-offers');
-Route::get('/live-offers/{liveOffer}/download', [LiveOfferController::class, 'download'])->name('portal.live-offers.download');
+
+// 7.0 Authenticated Student Portal & Affiliate Center Routes (Guests redirected to /login)
+Route::middleware(['auth'])->group(function () {
+    Route::get('/my-courses', [StudentCourseController::class, 'index'])->name('portal.courses');
+    Route::get('/my-courses/{slug}', [StudentCourseController::class, 'show'])->name('portal.courses.show');
+    Route::get('/dashboard', [DashboardController::class, 'index'])->name('portal.dashboard');
+    Route::get('/simulate-sale', [DashboardController::class, 'simulateSale'])->name('portal.simulate-sale');
+    Route::get('/profile', [ProfileController::class, 'index'])->name('portal.profile');
+    Route::post('/profile', [ProfileController::class, 'update'])->name('portal.profile.update');
+    Route::post('/profile/password', [ProfileController::class, 'updatePassword'])->name('portal.profile.password');
+    Route::get('/kyc', [KycController::class, 'index'])->name('portal.kyc');
+    Route::post('/kyc', [KycController::class, 'update'])->name('portal.kyc.update');
+    Route::get('/affiliate-link', [AffiliateLinkController::class, 'index'])->name('portal.affiliate-link');
+    Route::get('/active-referrals', [ReferralController::class, 'activeReferrals'])->name('portal.active-referrals');
+    Route::get('/passive-referrals', [ReferralController::class, 'passiveReferrals'])->name('portal.passive-referrals');
+    Route::get('/active-referral', fn () => redirect()->route('portal.active-referrals'));
+    Route::get('/passive-referral', fn () => redirect()->route('portal.passive-referrals'));
+    Route::get('/token-purchases', fn () => redirect()->route('portal.active-referrals'));
+    Route::get('/certificates', fn () => redirect()->route('portal.courses'));
+    Route::get('/team-leaderboard', fn () => redirect()->route('portal.leaderboard'));
+    Route::get('/marketing-tool', [MarketingToolController::class, 'index'])->name('portal.marketing');
+    Route::get('/marketing-tool/{tool}/download', [MarketingToolController::class, 'download'])->name('portal.marketing.download');
+    Route::get('/my-payout', [PayoutController::class, 'index'])->name('portal.payout');
+    Route::post('/payout-request', [PayoutController::class, 'requestPayout'])->name('portal.payout-request');
+    Route::get('/leaderboard', [LeaderboardController::class, 'index'])->name('portal.leaderboard');
+    Route::get('/qualification', [QualificationController::class, 'index'])->name('portal.qualification');
+    Route::get('/qualification/{qualification}/download', [QualificationController::class, 'download'])->name('portal.qualification.download');
+    Route::get('/orders/{order}/invoice', [AdminController::class, 'downloadInvoice'])->name('orders.invoice');
+    Route::get('/webinars', [WebinarController::class, 'index'])->name('portal.webinars');
+    Route::get('/webinars/{webinar}/download', [WebinarController::class, 'download'])->name('portal.webinars.download');
+    Route::get('/live-offers', [LiveOfferController::class, 'index'])->name('portal.live-offers');
+    Route::get('/live-offers/{liveOffer}/download', [LiveOfferController::class, 'download'])->name('portal.live-offers.download');
+});
 
 // 7.1 Admin & Super Admin Management Routes (Protected by role middleware)
 Route::middleware(['role:admin,super_admin'])->prefix('admin')->group(function () {
@@ -1214,11 +1218,13 @@ Route::post('/api/apply-coupon', [OfferController::class, 'applyCouponAjax'])->n
 // Leave Impersonation (Return to Super Admin Account)
 Route::get('/impersonate-leave', [ImpersonateController::class, 'leave'])->name('admin.impersonate.leave');
 
-// Student & User Videos Hub (Shows only visible videos)
-Route::get('/videos', [VideoController::class, 'userIndex'])->name('portal.videos');
+// Student & User Videos Hub (Protected: requires login)
+Route::middleware(['auth'])->group(function () {
+    Route::get('/videos', [VideoController::class, 'userIndex'])->name('portal.videos');
 
-// 8. Video Classroom LMS (Protected: redirects to active course player)
-Route::get('/classroom', [StudentCourseController::class, 'classroom'])->name('portal.classroom');
+    // 8. Video Classroom LMS (Protected: redirects to active course player)
+    Route::get('/classroom', [StudentCourseController::class, 'classroom'])->name('portal.classroom');
+});
 
 // 9. Registration Page & Action
 Route::get('/register', [AuthController::class, 'showRegisterForm'])->name('register');

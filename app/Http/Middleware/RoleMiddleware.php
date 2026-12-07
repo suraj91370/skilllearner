@@ -16,7 +16,7 @@ class RoleMiddleware
      */
     public function handle(Request $request, Closure $next, string ...$roles): Response
     {
-        if (! Auth::check() && ! session()->has('user')) {
+        if (! Auth::check()) {
             return redirect()->route('login')->with('error', 'Please log in to access this page.');
         }
 

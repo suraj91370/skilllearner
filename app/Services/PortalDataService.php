@@ -57,64 +57,62 @@ class PortalDataService
             session(['user_session_ist_date' => $currentIstDate]);
         }
 
-        if (Auth::check()) {
-            /** @var User $user */
-            $user = Auth::user();
-
-            $isAdminOrStaff = in_array($user->role, ['super_admin', 'admin']) || (bool) $user->is_staff;
-            $isPaid = strtolower((string) $user->payment_status) === 'paid';
-
-            if ($user->is_blocked || (! $isAdminOrStaff && ! $isPaid)) {
-                Auth::logout();
-                session()->forget('user');
-                session()->invalidate();
-                session()->regenerateToken();
-
-                return;
+        if (! Auth::check()) {
+            // Never auto-login or create a Demo User session for unauthenticated guests
+            if (session()->has('user')) {
+                session()->forget(['user', 'commissions', 'payouts']);
             }
 
-            $earnings = CommissionService::calculateUserEarnings($user);
-            $kyc = $user->kyc;
-            $pendingWithdrawal = $user->payouts()->whereIn('status', ['Pending', 'Processing'])->sum('amount');
-            $industryRevenue = (float) ($user->industry_revenue ?? 0.00);
-            if ($industryRevenue == 0.00 && (float) $earnings['total'] > 0) {
-                $industryRevenue = (float) $earnings['total'];
-            }
-            session(['user' => [
-                'id' => $user->id,
-                'name' => $user->name,
-                'email' => $user->email,
-                'phone' => $user->phone ?? '+91 98765 43210',
-                'affiliate_id' => $user->affiliate_id ?? 'SL-'.$user->id,
-                'sponsor_id' => $user->sponsor_id ?? 'SL-ADMIN',
-                'active_package' => $user->active_package ?? 'Advance Package',
-                'wallet_balance' => (float) $user->wallet_balance,
-                'pending_withdrawal' => (float) $pendingWithdrawal,
-                'today_earning' => (float) $earnings['today'],
-                'weekly_earning' => (float) $earnings['weekly'],
-                'monthly_earning' => (float) $earnings['monthly'],
-                'total_earning' => (float) $earnings['total'],
-                'passive_earning' => (float) $earnings['passive'],
-                'industry_revenue' => $industryRevenue,
-                'kyc_status' => $user->kyc_status ?? ($kyc?->status === 'Approved' ? 'Verified ✅' : ($kyc ? $kyc->status : 'Pending')),
-                'holder_name' => $kyc?->holder_name ?? session('user.holder_name', ''),
-                'upi_id' => $kyc?->upi_id ?? session('user.upi_id', ''),
-                'bank_name' => $kyc?->bank_name ?? session('user.bank_name', ''),
-                'account_number' => $kyc?->account_number ?? session('user.account_number', ''),
-                'ifsc_code' => $kyc?->ifsc_code ?? session('user.ifsc_code', ''),
-                'avatar' => $user->avatar ?? 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100&auto=format&fit=crop&q=80',
-                'role' => $user->role ?? 'user',
-            ]]);
-        } elseif (! session()->has('user')) {
-            $demoUser = User::where('email', 'vansh@skilllearner.com')->first();
-            if ($demoUser) {
-                Auth::login($demoUser);
-                self::ensureUserSession();
-
-                return;
-            }
-            session(['user' => self::getDemoUserData()]);
+            return;
         }
+
+        /** @var User $user */
+        $user = Auth::user();
+
+        $isAdminOrStaff = in_array($user->role, ['super_admin', 'admin']) || (bool) $user->is_staff;
+        $isPaid = strtolower((string) $user->payment_status) === 'paid';
+
+        if ($user->is_blocked || (! $isAdminOrStaff && ! $isPaid)) {
+            Auth::logout();
+            session()->forget('user');
+            session()->invalidate();
+            session()->regenerateToken();
+
+            return;
+        }
+
+        $earnings = CommissionService::calculateUserEarnings($user);
+        $kyc = $user->kyc;
+        $pendingWithdrawal = $user->payouts()->whereIn('status', ['Pending', 'Processing'])->sum('amount');
+        $industryRevenue = (float) ($user->industry_revenue ?? 0.00);
+        if ($industryRevenue == 0.00 && (float) $earnings['total'] > 0) {
+            $industryRevenue = (float) $earnings['total'];
+        }
+        session(['user' => [
+            'id' => $user->id,
+            'name' => $user->name,
+            'email' => $user->email,
+            'phone' => $user->phone ?? '+91 98765 43210',
+            'affiliate_id' => $user->affiliate_id ?? 'SL-'.$user->id,
+            'sponsor_id' => $user->sponsor_id ?? 'SL-ADMIN',
+            'active_package' => $user->active_package ?? 'Advance Package',
+            'wallet_balance' => (float) $user->wallet_balance,
+            'pending_withdrawal' => (float) $pendingWithdrawal,
+            'today_earning' => (float) $earnings['today'],
+            'weekly_earning' => (float) $earnings['weekly'],
+            'monthly_earning' => (float) $earnings['monthly'],
+            'total_earning' => (float) $earnings['total'],
+            'passive_earning' => (float) $earnings['passive'],
+            'industry_revenue' => $industryRevenue,
+            'kyc_status' => $user->kyc_status ?? ($kyc?->status === 'Approved' ? 'Verified ✅' : ($kyc ? $kyc->status : 'Pending')),
+            'holder_name' => $kyc?->holder_name ?? session('user.holder_name', ''),
+            'upi_id' => $kyc?->upi_id ?? session('user.upi_id', ''),
+            'bank_name' => $kyc?->bank_name ?? session('user.bank_name', ''),
+            'account_number' => $kyc?->account_number ?? session('user.account_number', ''),
+            'ifsc_code' => $kyc?->ifsc_code ?? session('user.ifsc_code', ''),
+            'avatar' => $user->avatar ?? 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100&auto=format&fit=crop&q=80',
+            'role' => $user->role ?? 'user',
+        ]]);
         self::initDefaultCommissions();
     }
 

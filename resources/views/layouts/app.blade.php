@@ -843,8 +843,11 @@
         }
     </style>
     @php
-        $isPortalOrAdmin = request()->is('admin*') || request()->is('my-courses*') || request()->is('dashboard*') || request()->is('profile*') || request()->is('kyc*') || request()->is('affiliate*') || request()->is('*referral*') || request()->is('marketing*') || request()->is('my-payout*') || request()->is('leaderboard*') || request()->is('qualification*') || request()->is('social-community*');
+        $isPortalOrAdmin = request()->is('admin*') || request()->is('my-courses*') || request()->is('dashboard*') || request()->is('profile*') || request()->is('kyc*') || request()->is('affiliate*') || request()->is('*referral*') || request()->is('marketing*') || request()->is('my-payout*') || request()->is('leaderboard*') || request()->is('qualification*') || request()->is('social-community*') || request()->is('webinars*') || request()->is('live-offers*') || request()->is('videos*');
     @endphp
+    @if ($isPortalOrAdmin)
+        <meta name="robots" content="noindex, nofollow">
+    @endif
     @include('portal.styles')
     @stack('styles')
 </head>
@@ -930,9 +933,9 @@
             <a href="javascript:void(0)" onclick="alert('Placement & Freelance Job board unlocks upon course completion!')" class="{{ request()->is('job*') ? 'active' : '' }}">Job</a>
         </nav>
 
-        <!-- Right Side: SL badge, User Pill -->
+        <!-- Right Side: SL badge, User Pill (Strictly authenticated users only) -->
         <div class="nav-right-actions">
-            @if (session()->has('user'))
+            @if (Auth::check() && session()->has('user'))
                 <!-- SkillLearner Monogram Verified Badge -->
                 <div class="sl-circle-badge" title="SkillLearner Verified Member">
                     <span style="font-weight: 900; font-size: 0.82rem; color: #05B396; letter-spacing: -0.5px;">SL</span>
@@ -1042,7 +1045,7 @@
                 </div>
             @endif
 
-            @if (session()->has('user'))
+            @if (Auth::check() && session()->has('user'))
                 <!-- Mobile Student Portal Button (Visible only on mobile <= 992px) -->
                 <button class="mobile-portal-toggle-btn" id="mobilePortalToggleBtn" onclick="window.toggleRightDrawer(event)" aria-label="Student Portal" title="Open Student Portal">
                     <img src="{{ session('user.avatar', 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&auto=format&fit=crop&q=80') }}" alt="{{ session('user.name', 'User') }}" style="width: 34px; height: 34px; border-radius: 50%; object-fit: cover; border: 2px solid #05B396; display: block;">
@@ -1106,7 +1109,7 @@
             <a href="javascript:void(0)" onclick="alert('Placement & Freelance Job board unlocks upon course completion!')" class="mobile-nav-link {{ request()->is('job*') ? 'active' : '' }}">Job</a>
         </div>
 
-        @if (!session()->has('user'))
+        @if (!Auth::check() || !session()->has('user'))
             <div style="margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid #f1f5f9; display: flex; flex-direction: column; gap: 0.6rem;">
                 <a href="{{ url('/my-account') }}" class="btn btn-primary" style="width: 100%; text-align: center; justify-content: center;">Login / My Account</a>
                 <a href="{{ url('/register') }}" class="btn btn-secondary" style="width: 100%; text-align: center; justify-content: center;">Register</a>
@@ -1127,7 +1130,7 @@
             <button type="button" id="mobileCloseBtn" onclick="window.closeRightDrawer()" aria-label="Close Navigation" style="background: #f8fafc; border: 1px solid #e2e8f0; width: 32px; height: 32px; border-radius: 50%; font-size: 1.25rem; color: #64748b; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.2s;">&times;</button>
         </div>
 
-        @if (session()->has('user'))
+        @if (Auth::check() && session()->has('user'))
             @php
                 $drawerUserRole = Auth::user()?->role ?? session('user.role', 'user');
                 if (in_array($drawerUserRole, ['affiliate', 'student'])) { $drawerUserRole = 'user'; }
