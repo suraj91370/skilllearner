@@ -75,10 +75,12 @@ class GuestPortalAccessTest extends TestCase
         $communityResponse = $this->actingAs($user)->get('/social-community');
         $communityResponse->assertStatus(200);
         $communityResponse->assertSee('<aside class="portal-sidebar-card">', false);
+        $communityResponse->assertDontSee('<div class="mobile-portal-nav">', false);
         $communityResponse->assertSee($user->name);
 
         $trainingResponse = $this->actingAs($user)->get('/affiliate-training');
         $trainingResponse->assertStatus(200);
         $trainingResponse->assertSee('<aside class="portal-sidebar-card">', false);
+        $trainingResponse->assertDontSee('<div class="mobile-portal-nav">', false);
     }
 }
