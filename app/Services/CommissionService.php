@@ -7,6 +7,8 @@ use App\Models\Setting;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class CommissionService
 {
@@ -190,10 +192,17 @@ class CommissionService
         string $initialStatus = 'Pending'
     ): array {
         $pkg = self::getPackageInfo($packageSlugOrName);
+        $paymentVerifiedAt = $initialStatus === 'Credited' ? now() : null;
+        $commissionStatus = $initialStatus;
+        if ($initialStatus === 'Credited'
+            && (! $buyerUser?->email_verified_at || strtolower((string) $buyerUser->payment_status) !== 'paid')) {
+            $commissionStatus = 'Pending';
+        }
+
         $results = [
             'package' => $pkg['name'],
             'price' => $pkg['price'],
-            'status' => $initialStatus,
+            'status' => $commissionStatus,
             'tier1' => null,
             'tier2' => null,
         ];
@@ -222,29 +231,31 @@ class CommissionService
             }
 
             // If already verified/credited upon sale, credit immediately
-            if ($initialStatus === 'Credited') {
+            if ($commissionStatus === 'Credited') {
                 self::creditUserEarnings($tier1User, $activeAmount, isPassive: false);
             }
 
             // Log commission in database
             $comm1 = Commission::create([
                 'user_id' => $tier1User->id,
+                'buyer_user_id' => $buyerUser?->id,
                 'buyer_name' => $buyerName,
                 'package_name' => $pkg['name'],
                 'amount' => $activeAmount,
                 'commission_type' => 'Active Income (Tier-1)',
-                'status' => $initialStatus,
+                'status' => $commissionStatus,
+                'payment_verified_at' => $paymentVerifiedAt,
             ]);
 
             // Sync session if currently logged in as Tier 1 user
-            if ($initialStatus === 'Credited') {
+            if ($commissionStatus === 'Credited') {
                 self::syncCurrentSessionIfMatched($tier1User->id, $activeAmount, isPassive: false, commission: [
                     'name' => $buyerName,
                     'package' => $pkg['name'],
                     'amount' => $activeAmount,
                     'type' => 'Active Income (Tier-1)',
                     'time' => 'Just now',
-                    'status' => $initialStatus,
+                    'status' => $commissionStatus,
                 ]);
 
                 // Dispatch active referral email
@@ -267,7 +278,7 @@ class CommissionService
                 'name' => $tier1User->name,
                 'amount' => $activeAmount,
                 'type' => 'Active Income',
-                'status' => $initialStatus,
+                'status' => $commissionStatus,
             ];
 
             // ==========================================
@@ -291,28 +302,30 @@ class CommissionService
                     }
 
                     // If already verified/credited upon sale, credit immediately
-                    if ($initialStatus === 'Credited') {
+                    if ($commissionStatus === 'Credited') {
                         self::creditUserEarnings($tier2User, $passiveAmount, isPassive: true);
                     }
 
                     // Log commission in database
                     $comm2 = Commission::create([
                         'user_id' => $tier2User->id,
+                        'buyer_user_id' => $buyerUser?->id,
                         'buyer_name' => "{$buyerName} (via {$tier1User->name})",
                         'package_name' => $pkg['name'],
                         'amount' => $passiveAmount,
                         'commission_type' => 'Passive Income (Tier-2)',
-                        'status' => $initialStatus,
+                        'status' => $commissionStatus,
+                        'payment_verified_at' => $paymentVerifiedAt,
                     ]);
 
-                    if ($initialStatus === 'Credited') {
+                    if ($commissionStatus === 'Credited') {
                         self::syncCurrentSessionIfMatched($tier2User->id, $passiveAmount, isPassive: true, commission: [
                             'name' => "{$buyerName} (via {$tier1User->name})",
                             'package' => $pkg['name'],
                             'amount' => $passiveAmount,
                             'type' => 'Passive Income (Tier-2)',
                             'time' => 'Just now',
-                            'status' => $initialStatus,
+                            'status' => $commissionStatus,
                         ]);
 
                         // Dispatch passive referral email
@@ -339,7 +352,7 @@ class CommissionService
                         'name' => $tier2User->name,
                         'amount' => $passiveAmount,
                         'type' => 'Passive Income',
-                        'status' => $initialStatus,
+                        'status' => $commissionStatus,
                     ];
                 }
             }
@@ -358,47 +371,86 @@ class CommissionService
      */
     public static function creditApprovedCommission(Commission $commission): bool
     {
-        if ($commission->status === 'Credited') {
-            return false; // Prevent duplicate crediting
-        }
+        $creditedCommission = DB::transaction(function () use ($commission): ?Commission {
+            $commission = Commission::query()
+                ->whereKey($commission->getKey())
+                ->lockForUpdate()
+                ->first();
 
-        $user = $commission->user;
-        if (! $user) {
+            if (! $commission || $commission->status === 'Credited') {
+                return null;
+            }
+
+            if (! $commission->payment_verified_at) {
+                Log::notice('Commission remains pending until its payment is verified.', [
+                    'commission_id' => $commission->id,
+                ]);
+
+                return null;
+            }
+
+            $user = $commission->user;
+            $buyer = self::resolveBuyer($commission);
+
+            if (! $buyer) {
+                Log::warning('Commission remains pending because its buyer cannot be uniquely identified.', [
+                    'commission_id' => $commission->id,
+                    'buyer_user_id' => $commission->buyer_user_id,
+                    'buyer_name' => $commission->buyer_name,
+                ]);
+
+                return null;
+            }
+
+            if (! $user || ! $buyer->email_verified_at || strtolower((string) $buyer->payment_status) !== 'paid') {
+                Log::notice('Commission remains pending until its buyer has a verified email and paid account.', [
+                    'commission_id' => $commission->id,
+                    'buyer_user_id' => $commission->buyer_user_id,
+                ]);
+
+                return null;
+            }
+
+            $isPassive = str_contains(strtolower($commission->commission_type), 'passive');
+            $amount = (float) $commission->amount;
+
+            if ($amount <= 0 && ! empty($commission->package_name)) {
+                $pkgInfo = self::getPackageInfo($commission->package_name);
+                $buyerAmount = $isPassive ? (float) $pkgInfo['passive_income'] : (float) $pkgInfo['active_income'];
+                if (! empty($user->active_package)) {
+                    $userPkg = self::getPackageInfo($user->active_package);
+                    $userMax = $isPassive ? (float) ($userPkg['passive_income'] ?? $buyerAmount) : (float) ($userPkg['active_income'] ?? $buyerAmount);
+                    $amount = min($buyerAmount, $userMax);
+                } else {
+                    $amount = $buyerAmount;
+                }
+            }
+
+            $commission->update([
+                'buyer_user_id' => $buyer->id,
+                'status' => 'Credited',
+                'amount' => $amount,
+            ]);
+
+            self::creditUserEarnings($user, $amount, $isPassive);
+
+            return $commission->load('user');
+        });
+
+        if (! $creditedCommission) {
             return false;
         }
 
-        $isPassive = str_contains(strtolower($commission->commission_type), 'passive');
-        $amount = (float) $commission->amount;
-
-        // Auto-heal zero amount from package configuration if it was logged as 0
-        if ($amount <= 0 && ! empty($commission->package_name)) {
-            $pkgInfo = self::getPackageInfo($commission->package_name);
-            $buyerAmount = $isPassive ? (float) $pkgInfo['passive_income'] : (float) $pkgInfo['active_income'];
-            if (! empty($user->active_package)) {
-                $userPkg = self::getPackageInfo($user->active_package);
-                $userMax = $isPassive ? (float) ($userPkg['passive_income'] ?? $buyerAmount) : (float) ($userPkg['active_income'] ?? $buyerAmount);
-                $amount = min($buyerAmount, $userMax);
-            } else {
-                $amount = $buyerAmount;
-            }
-            $commission->amount = $amount;
-        }
-
-        // Credit user balance in DB
-        self::creditUserEarnings($user, $amount, $isPassive);
-
-        // Update commission record status and healed amount
-        $commission->update([
-            'status' => 'Credited',
-            'amount' => $amount,
-        ]);
+        $user = $creditedCommission->user;
+        $isPassive = str_contains(strtolower($creditedCommission->commission_type), 'passive');
+        $amount = (float) $creditedCommission->amount;
 
         // Sync session if currently logged in
         self::syncCurrentSessionIfMatched($user->id, $amount, $isPassive, [
-            'name' => $commission->buyer_name,
-            'package' => $commission->package_name,
+            'name' => $creditedCommission->buyer_name,
+            'package' => $creditedCommission->package_name,
             'amount' => $amount,
-            'type' => $commission->commission_type,
+            'type' => $creditedCommission->commission_type,
             'time' => 'Just now',
             'status' => 'Credited',
         ]);
@@ -408,19 +460,100 @@ class CommissionService
             EmailNotificationService::sendPassiveReferral(
                 $user,
                 $amount,
-                $commission->buyer_name,
-                $commission->package_name
+                $creditedCommission->buyer_name,
+                $creditedCommission->package_name
             );
         } else {
             EmailNotificationService::sendActiveReferral(
                 $user,
                 $amount,
-                $commission->buyer_name,
-                $commission->package_name
+                $creditedCommission->buyer_name,
+                $creditedCommission->package_name
             );
         }
 
         return true;
+    }
+
+    public static function resolveBuyer(Commission $commission): ?User
+    {
+        if ($commission->buyer_user_id) {
+            return $commission->buyer;
+        }
+
+        $buyerName = explode(' (via ', $commission->buyer_name, 2)[0];
+        $buyers = User::query()->where('name', $buyerName)->limit(2)->get();
+
+        if ($buyers->count() !== 1) {
+            return null;
+        }
+
+        $buyer = $buyers->first();
+        $commission->update(['buyer_user_id' => $buyer->id]);
+
+        return $buyer;
+    }
+
+    public static function markCommissionPaymentVerified(Commission $commission): bool
+    {
+        $commission = Commission::query()->find($commission->getKey());
+        if (! $commission || $commission->status !== 'Pending' || ! self::resolveBuyer($commission)) {
+            return false;
+        }
+
+        return $commission->update(['payment_verified_at' => now()]);
+    }
+
+    public static function markPendingCommissionsPaymentVerifiedForBuyer(User $buyer): int
+    {
+        $buyerNamePattern = addcslashes($buyer->name, '\\%_');
+
+        return Commission::query()
+            ->where('status', 'Pending')
+            ->whereNull('payment_verified_at')
+            ->where(function ($query) use ($buyer, $buyerNamePattern) {
+                $query->where('buyer_user_id', $buyer->id)
+                    ->orWhere(function ($unlinkedQuery) use ($buyer, $buyerNamePattern) {
+                        $unlinkedQuery->whereNull('buyer_user_id')
+                            ->where(function ($buyerNameQuery) use ($buyer, $buyerNamePattern) {
+                                $buyerNameQuery->where('buyer_name', $buyer->name)
+                                    ->orWhere('buyer_name', 'like', $buyerNamePattern.' (via %');
+                            });
+                    });
+            })
+            ->update(['payment_verified_at' => now()]);
+    }
+
+    public static function creditPendingCommissionsForBuyer(User $buyer): int
+    {
+        if (! $buyer->email_verified_at || strtolower((string) $buyer->payment_status) !== 'paid') {
+            return 0;
+        }
+
+        $buyerNamePattern = addcslashes($buyer->name, '\\%_');
+        $creditedCount = 0;
+        $pendingCommissions = Commission::query()
+            ->where('status', 'Pending')
+            ->whereNotNull('payment_verified_at')
+            ->where(function ($query) use ($buyer, $buyerNamePattern) {
+                $query->where('buyer_user_id', $buyer->id)
+                    ->orWhere(function ($unlinkedQuery) use ($buyer, $buyerNamePattern) {
+                        $unlinkedQuery->whereNull('buyer_user_id')
+                            ->where(function ($buyerNameQuery) use ($buyer, $buyerNamePattern) {
+                                $buyerNameQuery->where('buyer_name', $buyer->name)
+                                    ->orWhere('buyer_name', 'like', $buyerNamePattern.' (via %');
+                            });
+                    });
+            })
+            ->get();
+
+        foreach ($pendingCommissions as $commission) {
+            if (self::creditApprovedCommission($commission)) {
+                $creditedCount++;
+            }
+        }
+
+        return $creditedCount;
     }
 
     /**

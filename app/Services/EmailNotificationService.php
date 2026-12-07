@@ -7,9 +7,11 @@ use App\Mail\ActiveReferralMail;
 use App\Mail\ForgotPasswordMail;
 use App\Mail\PassiveReferralMail;
 use App\Mail\PayoutProcessedMail;
+use App\Mail\VerifyEmailAddress;
 use App\Models\User;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\URL;
 use Throwable;
 
 class EmailNotificationService
@@ -149,6 +151,49 @@ class EmailNotificationService
         } catch (Throwable $e) {
             self::$lastError = $e->getMessage();
             Log::error("Failed to send Account Created email to {$user->email}: ".$e->getMessage());
+
+            return false;
+        }
+    }
+
+    public static function sendEmailVerificationLink(User $user): bool
+    {
+        self::$lastError = null;
+
+        if ($user->email_verified_at) {
+            return true;
+        }
+
+        if (empty($user->email)) {
+            self::$lastError = "User #{$user->id} has no registered email address.";
+            Log::warning('Skipped sending email verification link: '.self::$lastError);
+
+            return false;
+        }
+
+        try {
+            $verificationUrl = URL::temporarySignedRoute(
+                'email.verify',
+                now()->addDay(),
+                [
+                    'user' => $user->getKey(),
+                    'hash' => sha1($user->email),
+                ]
+            );
+
+            Mail::to($user->email, $user->name)->send(
+                new VerifyEmailAddress(
+                    userName: $user->name,
+                    verificationUrl: $verificationUrl
+                )
+            );
+
+            Log::info("Email verification link sent to {$user->email}.");
+
+            return true;
+        } catch (Throwable $e) {
+            self::$lastError = $e->getMessage();
+            Log::error("Failed to send email verification link to {$user->email}: ".$e->getMessage());
 
             return false;
         }
