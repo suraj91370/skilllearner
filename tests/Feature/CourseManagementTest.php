@@ -174,6 +174,7 @@ class CourseManagementTest extends TestCase
         try {
             $slug = Str::slug('Test Player Course');
 
+            // 1. Before watching all videos: Certificate Download button is hidden
             $response = $this->actingAs($this->regularUser)
                 ->withSession(['user' => ['role' => 'user', 'name' => 'Vansh Tandon', 'active_package' => 'Advance Package']])
                 ->get("/my-courses/{$slug}");
@@ -181,13 +182,61 @@ class CourseManagementTest extends TestCase
             $response->assertStatus(200);
             $response->assertSee('COURSE VIDEO');
             $response->assertSee('COURSE LESSONS');
-            $response->assertSee('DOWNLOAD CERTIFICATE');
+            $response->assertSee('Watch all course videos to unlock Certificate');
+            $response->assertSee('0 / 2 Watched');
+            $response->assertDontSee('DOWNLOAD CERTIFICATE');
+            $response->assertDontSee('id="downloadCertificateBtn"', false);
             $response->assertSee('Module Intro Lesson');
             $response->assertSee('Module Part One');
-            $response->assertSee('Vansh Tandon');
-            $response->assertSee('Test Player Course');
             $response->assertSee('Prev');
             $response->assertSee('Next');
+
+            // 2. Watch first video only -> Certificate still locked (1 / 2)
+            $completeOne = $this->actingAs($this->regularUser)
+                ->withSession(['user' => ['role' => 'user', 'name' => 'Vansh Tandon', 'active_package' => 'Advance Package']])
+                ->postJson("/my-courses/videos/{$lesson1->id}/complete", [
+                    'course_slug' => $slug,
+                    'watched_seconds' => 120,
+                ]);
+            $completeOne->assertStatus(200)->assertJson([
+                'success' => true,
+                'completed_count' => 1,
+                'total_lessons' => 2,
+                'all_completed' => false,
+            ]);
+
+            $partialResp = $this->actingAs($this->regularUser)
+                ->withSession(['user' => ['role' => 'user', 'name' => 'Vansh Tandon', 'active_package' => 'Advance Package']])
+                ->get("/my-courses/{$slug}");
+            $partialResp->assertSee('1 / 2 Watched');
+            $partialResp->assertDontSee('DOWNLOAD CERTIFICATE');
+            $partialResp->assertDontSee('id="downloadCertificateBtn"', false);
+
+            // 3. Watch second (final) video -> Certificate unlocks with dynamic Name & Course Title
+            $completeTwo = $this->actingAs($this->regularUser)
+                ->withSession(['user' => ['role' => 'user', 'name' => 'Vansh Tandon', 'active_package' => 'Advance Package']])
+                ->postJson("/my-courses/videos/{$lesson2->id}/complete", [
+                    'course_slug' => $slug,
+                    'watched_seconds' => 180,
+                ]);
+            $completeTwo->assertStatus(200)->assertJson([
+                'success' => true,
+                'completed_count' => 2,
+                'total_lessons' => 2,
+                'all_completed' => true,
+            ]);
+
+            $unlockedResp = $this->actingAs($this->regularUser)
+                ->withSession(['user' => ['role' => 'user', 'name' => 'Vansh Tandon', 'active_package' => 'Advance Package']])
+                ->get("/my-courses/{$slug}");
+            $unlockedResp->assertStatus(200);
+            $unlockedResp->assertSee('DOWNLOAD CERTIFICATE');
+            $unlockedResp->assertSee('OF COMPLETION');
+            $unlockedResp->assertSee('Vansh Tandon');
+            $unlockedResp->assertSee('Test Player Course');
+            $unlockedResp->assertSee('Adarsh Pandey');
+            $unlockedResp->assertSee('Ravi Gond');
+            $unlockedResp->assertSee('Download Certificate (PNG)');
         } finally {
             $lesson1->delete();
             $lesson2->delete();
