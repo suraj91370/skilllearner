@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Course;
 use App\Models\User;
 use App\Models\UserCourse;
+use App\Services\ContactValidationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -55,8 +56,17 @@ class AuthController extends Controller
 
         // Determine if input is email, phone, or affiliate ID
         $field = 'email';
-        if (filter_var($username, FILTER_VALIDATE_EMAIL)) {
+        if (str_contains($username, '@')) {
+            $emailCheck = ContactValidationService::validateEmail($username, checkDns: false);
+            if (! $emailCheck['valid']) {
+                return back()
+                    ->withInput($request->only('username', 'remember'))
+                    ->withErrors(['username' => $emailCheck['message']])
+                    ->with('error', $emailCheck['message']);
+            }
+
             $field = 'email';
+            $username = $emailCheck['normalized'];
             $matchedUser = User::where('email', $username)
                 ->orWhere(function ($q) use ($username) {
                     if (str_contains(strtolower($username), 'superadmin@skilllearn')) {
@@ -68,10 +78,18 @@ class AuthController extends Controller
             if ($matchedUser) {
                 $username = $matchedUser->email;
             }
-        } elseif (preg_match('/^[0-9+\s\-]{7,20}$/', $username)) {
-            $field = 'phone';
         } elseif (str_starts_with(strtoupper($username), 'SL-') || str_starts_with(strtoupper($username), 'SKL-')) {
             $field = 'affiliate_id';
+        } elseif (preg_match('/^[\d+\s\-\(\)\.]{3,25}$/', $username)) {
+            $phoneCheck = ContactValidationService::validatePhone($username);
+            if (! $phoneCheck['valid']) {
+                return back()
+                    ->withInput($request->only('username', 'remember'))
+                    ->withErrors(['username' => $phoneCheck['message']])
+                    ->with('error', $phoneCheck['message']);
+            }
+
+            $field = 'phone';
         } else {
             // Check if matches existing user email prefix or exact match
             $matchedUser = User::where('email', $username)
@@ -115,6 +133,36 @@ class AuthController extends Controller
                     ->with('error', '⚠️ Aapka account activate nahi hai (Payment Pending). Jab tak aapka payment verify nahi hota ya superadmin access nahi dete, tab tak aap login nahi kar sakte.');
             }
 
+            $storedEmailCheck = ContactValidationService::validateEmail((string) $user->email, checkDns: ! $isAdminOrStaff);
+            if (! $storedEmailCheck['valid']) {
+                Auth::logout();
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
+
+                $msg = '⚠️ Aapki registered Email ID valid nahi hai. Kripya Super Admin se apni Email ID update karwayein.';
+
+                return back()
+                    ->withInput($request->only('username', 'remember'))
+                    ->withErrors(['username' => $msg])
+                    ->with('error', $msg);
+            }
+
+            if (! empty($user->phone)) {
+                $storedPhoneCheck = ContactValidationService::validatePhone((string) $user->phone);
+                if (! $storedPhoneCheck['valid']) {
+                    Auth::logout();
+                    $request->session()->invalidate();
+                    $request->session()->regenerateToken();
+
+                    $msg = '⚠️ Aapka registered Mobile Number valid nahi hai. Kripya Super Admin se apna number update karwayein.';
+
+                    return back()
+                        ->withInput($request->only('username', 'remember'))
+                        ->withErrors(['username' => $msg])
+                        ->with('error', $msg);
+                }
+            }
+
             $request->session()->regenerate();
             $this->syncUserSession($user);
 
@@ -155,6 +203,22 @@ class AuthController extends Controller
             'sponsor_id' => ['nullable', 'string', 'max:50'],
         ]);
 
+        $emailCheck = ContactValidationService::validateEmail($validated['email']);
+        if (! $emailCheck['valid']) {
+            return back()
+                ->withInput($request->except('password'))
+                ->withErrors(['email' => $emailCheck['message']])
+                ->with('error', $emailCheck['message']);
+        }
+
+        $phoneCheck = ContactValidationService::validatePhone($validated['phone']);
+        if (! $phoneCheck['valid']) {
+            return back()
+                ->withInput($request->except('password'))
+                ->withErrors(['phone' => $phoneCheck['message']])
+                ->with('error', $phoneCheck['message']);
+        }
+
         // Generate unique affiliate ID
         $affiliateId = 'SKL-'.rand(1000, 9999);
         while (User::where('affiliate_id', $affiliateId)->exists()) {
@@ -163,8 +227,8 @@ class AuthController extends Controller
 
         $user = User::create([
             'name' => $validated['name'],
-            'email' => $validated['email'],
-            'phone' => $validated['phone'],
+            'email' => $emailCheck['normalized'],
+            'phone' => $phoneCheck['normalized'],
             'password' => Hash::make($validated['password']),
             'affiliate_id' => $affiliateId,
             'sponsor_id' => $validated['sponsor_id'] ?? 'SL-ADMIN',

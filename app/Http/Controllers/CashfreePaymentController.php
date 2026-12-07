@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Models\UserCourse;
 use App\Services\CashfreeService;
 use App\Services\CommissionService;
+use App\Services\ContactValidationService;
 use App\Services\EmailNotificationService;
 use App\Services\PackageService;
 use Illuminate\Http\JsonResponse;
@@ -41,6 +42,22 @@ class CashfreePaymentController extends Controller
         $name = trim((string) ($request->input('name') ?: $authUser?->name));
         $phone = trim((string) ($request->input('phone') ?: $authUser?->phone));
         $email = strtolower(trim((string) ($request->input('email') ?: $authUser?->email)));
+
+        $emailCheck = ContactValidationService::validateEmail($email);
+        if (! $emailCheck['valid']) {
+            return $request->expectsJson()
+                ? response()->json(['success' => false, 'message' => $emailCheck['message']], 422)
+                : back()->withInput()->withErrors(['email' => $emailCheck['message']])->with('error', $emailCheck['message']);
+        }
+        $email = $emailCheck['normalized'];
+
+        $phoneCheck = ContactValidationService::validatePhone($phone);
+        if (! $phoneCheck['valid']) {
+            return $request->expectsJson()
+                ? response()->json(['success' => false, 'message' => $phoneCheck['message']], 422)
+                : back()->withInput()->withErrors(['phone' => $phoneCheck['message']])->with('error', $phoneCheck['message']);
+        }
+        $phone = $phoneCheck['normalized'];
         $password = (string) $request->input('password');
         $packageKey = strtolower(trim((string) $request->input('package', 'advance')));
         $referralCode = trim((string) $request->input('referral_code', ''));
