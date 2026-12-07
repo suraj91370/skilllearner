@@ -20,6 +20,11 @@
                     Affiliate Referral Links
                 </h3>
 
+                <div style="background: #f0fdfa; border: 1px solid #99f6e4; border-radius: 10px; padding: 0.9rem 1rem; margin-bottom: 1.5rem; color: #115e59; font-size: 0.9rem;">
+                    These links are tracked under <strong>{{ session('user.name', 'your account') }}</strong>
+                    (Affiliate ID: <strong>{{ session('user.affiliate_id', 'N/A') }}</strong>).
+                </div>
+
                 @php
                     $affId = session('user.affiliate_id', 'SL-8821');
                     $baseUrl = url('/buy-now');

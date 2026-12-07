@@ -135,6 +135,7 @@
                         <thead>
                             <tr style="background: #f8fafc; border-bottom: 1.5px solid #e2e8f0; color: #475569; font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.5px;">
                                 <th style="padding: 0.85rem 1.2rem;">User</th>
+                                <th style="padding: 0.85rem 0.8rem;">Referred By</th>
                                 <th style="padding: 0.85rem 0.8rem;">Role</th>
                                 <th style="padding: 0.85rem 0.8rem;">Status</th>
                                 <th style="padding: 0.85rem 0.8rem;">Package &amp; Courses</th>
@@ -165,6 +166,23 @@
                                                 <div style="font-size: 0.72rem; color: #05B396; font-weight: 700;">ID: {{ $u->affiliate_id ?? 'N/A' }}</div>
                                             </div>
                                         </div>
+                                    </td>
+
+                                    <!-- Referral Source -->
+                                    <td style="padding: 0.95rem 0.8rem;">
+                                        @php
+                                            $sponsor = $sponsorsByIdentifier[$u->sponsor_id] ?? null;
+                                        @endphp
+                                        @if($sponsor)
+                                            <div style="font-weight: 700; color: #0f172a;">{{ $sponsor->name }}</div>
+                                            <div style="font-size: 0.74rem; color: #64748b;">ID: {{ $sponsor->affiliate_id ?? $u->sponsor_id }}</div>
+                                        @elseif(in_array(strtoupper((string) $u->sponsor_id), ['SKL-ADMIN', 'SL-ADMIN', 'ADMIN'], true))
+                                            <div style="font-weight: 700; color: #334155;">SkillLearner Official</div>
+                                            <div style="font-size: 0.74rem; color: #64748b;">Direct platform referral</div>
+                                        @else
+                                            <div style="font-weight: 700; color: #64748b;">Unknown / unlinked</div>
+                                            <div style="font-size: 0.74rem; color: #64748b;">Code: {{ $u->sponsor_id ?: 'Not recorded' }}</div>
+                                        @endif
                                     </td>
 
                                     <!-- Role Badge -->

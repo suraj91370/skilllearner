@@ -206,6 +206,33 @@ class AdminController extends Controller
         }
 
         $users = $query->get();
+        $sponsorIdentifiers = $users->pluck('sponsor_id')->filter()->unique()->values();
+        $sponsorsByIdentifier = [];
+
+        if ($sponsorIdentifiers->isNotEmpty()) {
+            $sponsors = User::query()
+                ->where(function ($sponsorQuery) use ($sponsorIdentifiers) {
+                    $sponsorQuery->whereIn('affiliate_id', $sponsorIdentifiers)
+                        ->orWhereIn('email', $sponsorIdentifiers)
+                        ->orWhereIn('phone', $sponsorIdentifiers);
+                })
+                ->get(['id', 'name', 'email', 'phone', 'affiliate_id']);
+
+            foreach ($sponsors as $sponsor) {
+                $identifiers = [
+                    $sponsor->affiliate_id,
+                    $sponsor->email,
+                    $sponsor->phone,
+                    (string) $sponsor->id,
+                    'SL-'.$sponsor->id,
+                    'SKL-'.$sponsor->id,
+                ];
+
+                foreach (array_filter($identifiers) as $identifier) {
+                    $sponsorsByIdentifier[$identifier] = $sponsor;
+                }
+            }
+        }
 
         $counts = [
             'total' => User::count(),
@@ -218,6 +245,7 @@ class AdminController extends Controller
 
         return view('admin.users', [
             'users' => $users,
+            'sponsorsByIdentifier' => $sponsorsByIdentifier,
             'counts' => $counts,
             'currentFilter' => $roleFilter ?? ($statusFilter ?? 'all'),
             'search' => $search,

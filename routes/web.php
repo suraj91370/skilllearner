@@ -1318,6 +1318,18 @@ Route::get('/buy-now', function (Request $request) {
         }
     }
 
+    $referralCode = trim((string) $request->query('ref', session('user.sponsor_id', 'SKL-ADMIN')));
+    $isDirectReferral = $referralCode === ''
+        || in_array(strtoupper($referralCode), ['SKL-ADMIN', 'SL-ADMIN', 'ADMIN'], true);
+    $referralSponsor = null;
+
+    if (! $isDirectReferral) {
+        $referralSponsor = User::where('affiliate_id', $referralCode)
+            ->orWhere('email', $referralCode)
+            ->orWhere('phone', $referralCode)
+            ->first();
+    }
+
     return view('buy-now', [
         'courses' => $courses,
         'packages' => $packagesWithUpgrade,
@@ -1325,6 +1337,9 @@ Route::get('/buy-now', function (Request $request) {
         'selectedPackage' => $selectedPackage,
         'currentPackage' => $currentPackage,
         'type' => $type,
+        'referralCode' => $referralCode,
+        'referralSponsor' => $referralSponsor,
+        'isDirectReferral' => $isDirectReferral,
     ]);
 })->name('buy.now');
 
