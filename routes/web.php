@@ -959,7 +959,6 @@ Route::get('/logout', [AuthController::class, 'logout'])->name('logout');
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout.perform');
 
 // 7. Publicly Viewable Showcase Pages (Viewable without Demo User login or portal sidebar)
-Route::get('/social-community', [SocialCommunityController::class, 'index'])->name('portal.community');
 Route::get('/affiliate-training', [AffiliateTrainingController::class, 'index'])->name('portal.training');
 Route::get('/blogs', [ContentManagementController::class, 'publicBlogs'])->name('blogs.index');
 Route::get('/blogs/{slug}', [ContentManagementController::class, 'publicBlogShow'])->name('blogs.show');
@@ -967,6 +966,7 @@ Route::get('/announcements', fn () => redirect()->route('blogs.index'));
 
 // 7.0 Authenticated Student Portal & Affiliate Center Routes (Guests redirected to /login)
 Route::middleware(['auth'])->group(function () {
+    Route::get('/social-community', [SocialCommunityController::class, 'index'])->name('portal.community');
     Route::get('/my-courses', [StudentCourseController::class, 'index'])->name('portal.courses');
     Route::get('/my-courses/{slug}', [StudentCourseController::class, 'show'])->name('portal.courses.show');
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('portal.dashboard');
