@@ -160,6 +160,7 @@
                             <tr style="background: #f8fafc; border-bottom: 1.5px solid #e2e8f0; color: #475569; font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.5px;">
                                 <th style="padding: 0.85rem 1.2rem;">Order &amp; Invoice</th>
                                 <th style="padding: 0.85rem 0.8rem;">Customer / Student</th>
+                                <th style="padding: 0.85rem 0.8rem;">Referred By (Link Owner)</th>
                                 <th style="padding: 0.85rem 0.8rem;">Package &amp; Price</th>
                                 <th style="padding: 0.85rem 0.8rem;">Gateway &amp; Method</th>
                                 <th style="padding: 0.85rem 0.8rem;">Transaction / UTR</th>
@@ -211,6 +212,28 @@
                                                 </a>
                                             @endif
                                         </div>
+                                    </td>
+
+                                    <!-- Referred By (Link Owner) -->
+                                    <td style="padding: 0.95rem 0.8rem;">
+                                        @php
+                                            $orderRefCode = trim((string) ($order->sponsor_id ?: ($order->user?->sponsor_id ?? '')));
+                                            $orderSponsor = ($orderSponsorsByIdentifier[$orderRefCode] ?? null)
+                                                ?? ($orderSponsorsByIdentifier[strtoupper($orderRefCode)] ?? null);
+                                        @endphp
+                                        @if($orderSponsor)
+                                            <a href="{{ route('admin.users.show', $orderSponsor->id) }}" style="font-weight: 800; color: #0f172a; font-size: 0.88rem; text-decoration: none;" onmouseover="this.style.color='#05B396'" onmouseout="this.style.color='#0f172a'">
+                                                {{ $orderSponsor->name }}
+                                            </a>
+                                            <div style="font-size: 0.74rem; color: #05B396; font-weight: 700;">
+                                                ID: {{ $orderSponsor->affiliate_id ?? $orderRefCode }}
+                                            </div>
+                                        @elseif(empty($orderRefCode) || in_array(strtoupper($orderRefCode), ['SKL-ADMIN', 'SL-ADMIN', 'ADMIN'], true))
+                                            <div style="font-weight: 700; color: #334155; font-size: 0.84rem;">SkillLearner Official</div>
+                                            <div style="font-size: 0.72rem; color: #64748b;">Direct Referral</div>
+                                        @else
+                                            <div style="font-weight: 700; color: #64748b; font-size: 0.84rem;">Code: {{ $orderRefCode }}</div>
+                                        @endif
                                     </td>
 
                                     <!-- Package & Price -->
@@ -321,7 +344,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="8" style="padding: 3rem 1.5rem; text-align: center; color: #64748b;">
+                                    <td colspan="9" style="padding: 3rem 1.5rem; text-align: center; color: #64748b;">
                                         <div style="font-size: 2.2rem; margin-bottom: 0.5rem;">🧾</div>
                                         <div style="font-weight: 700; font-size: 1rem; color: #1e293b; margin-bottom: 0.25rem;">No orders found</div>
                                         <p style="font-size: 0.88rem; color: #64748b; margin: 0;">Try adjusting your status filter or search query.</p>

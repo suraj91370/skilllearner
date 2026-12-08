@@ -67,11 +67,9 @@ class CashfreePaymentController extends Controller
         }
 
         // Verify sponsor affiliate ID
-        $sponsor = User::where('affiliate_id', $referralCode)
-            ->orWhere('email', $referralCode)
-            ->orWhere('phone', $referralCode)
-            ->first();
-        $sponsorId = $sponsor ? ($sponsor->affiliate_id ?? $referralCode) : 'SKL-ADMIN';
+        $sponsor = CommissionService::findUserByAffiliateId($referralCode);
+        $isExplicitSponsor = $sponsor && ! in_array(strtoupper($referralCode), ['SKL-ADMIN', 'SL-ADMIN', 'ADMIN'], true);
+        $sponsorId = $isExplicitSponsor ? ($sponsor->affiliate_id ?? $referralCode) : 'SKL-ADMIN';
 
         $pkg = CommissionService::getPackageInfo($packageKey);
         $packageName = $pkg['name'];
@@ -126,12 +124,17 @@ class CashfreePaymentController extends Controller
                         : back()->withInput()->with('error', 'Is email par pending account pehle se hai, par password match nahi hua. Kripya sahi password dalein.');
                 }
 
+                $existingSponsor = trim((string) ($existing->sponsor_id ?? ''));
+                $hasRealExistingSponsor = $existingSponsor !== ''
+                    && ! in_array(strtoupper($existingSponsor), ['SKL-ADMIN', 'SL-ADMIN', 'ADMIN'], true);
+                $resolvedSponsorId = ($hasRealExistingSponsor && ! $isExplicitSponsor) ? $existingSponsor : $sponsorId;
+
                 $targetUser = $existing;
                 $targetUser->update([
                     'name' => $name,
                     'phone' => $phone,
                     'active_package' => $packageName,
-                    'sponsor_id' => $sponsorId,
+                    'sponsor_id' => $resolvedSponsorId,
                     'payment_status' => 'pending',
                 ]);
             } else {
@@ -364,10 +367,17 @@ class CashfreePaymentController extends Controller
     protected function finalizePaidOrder(string $orderId, array $paymentDetails = []): void
     {
         $sessionOrder = session('pending_cashfree_order');
-        $userId = $sessionOrder['user_id'] ?? null;
+        $dbOrder = Order::where('order_id', $orderId)->first();
+
+        // Prevent duplicate processing of the same paid order
+        if ($dbOrder && strtolower((string) $dbOrder->payment_status) === 'paid') {
+            return;
+        }
+
+        $userId = $dbOrder?->user_id ?? ($sessionOrder['user_id'] ?? null);
         $user = $userId ? User::find($userId) : null;
 
-        // If not in session, resolve user from Order ID pattern (SKL_yymmdd_USERID_xxxx)
+        // If not in order/session, resolve user from Order ID pattern (SKL_yymmdd_USERID_xxxx)
         if (! $user && preg_match('/SKL_\d+_(\d+)_\d+/', $orderId, $matches)) {
             $user = User::find((int) $matches[1]);
         }
@@ -378,12 +388,7 @@ class CashfreePaymentController extends Controller
             return;
         }
 
-        // Prevent duplicate activation
-        if ($user->payment_status === 'paid' && $user->userCourses()->count() > 0) {
-            return;
-        }
-
-        $packageName = $sessionOrder['package_name'] ?? $user->active_package;
+        $packageName = $dbOrder?->package_name ?? ($sessionOrder['package_name'] ?? $user->active_package);
 
         Log::info("💳 [CASHFREE-GATEWAY] 👤 Activating User: #{$user->id} - {$user->name} ({$user->email})");
         Log::info("💳 [CASHFREE-GATEWAY] 📦 Setting Active Package: {$packageName}");
@@ -392,6 +397,7 @@ class CashfreePaymentController extends Controller
         $user->update([
             'payment_status' => 'paid',
             'active_package' => $packageName,
+            'email_verified_at' => $user->email_verified_at ?? now(),
         ]);
 
         // 2. Unlock all package courses with 0% progress
@@ -406,22 +412,24 @@ class CashfreePaymentController extends Controller
         }
         Log::info('💳 [CASHFREE-GATEWAY] 🔓 Unlocked '.count($courses)." courses for User #{$user->id}");
 
-        // 3. Distribute 2-Tier commissions in Credited status immediately
-        $sponsorId = $user->sponsor_id ?? 'SL-ADMIN';
+        // 3. Distribute 2-Tier Active & Passive commissions in Credited status immediately
+        $sponsorId = trim((string) ($user->sponsor_id ?: ($dbOrder?->sponsor_id ?: ($sessionOrder['sponsor_id'] ?? 'SL-ADMIN'))));
         Log::info("💳 [CASHFREE-GATEWAY] 💰 Processing 2-Tier commissions for Sponsor: {$sponsorId}");
-        CommissionService::processSale(
-            $packageName,
-            $user->name,
-            $sponsorId,
-            $user,
-            initialStatus: 'Credited'
-        );
-        if (! $user->email_verified_at) {
-            EmailNotificationService::sendEmailVerificationLink($user);
-            Log::info("💳 [CASHFREE-GATEWAY] Referral commissions held pending email verification for User #{$user->id}");
-        } else {
-            Log::info('💳 [CASHFREE-GATEWAY] ✅ Commissions successfully calculated and credited to sponsor wallet!');
+
+        CommissionService::markPendingCommissionsPaymentVerifiedForBuyer($user);
+        $creditedPending = CommissionService::creditPendingCommissionsForBuyer($user);
+
+        if ($creditedPending === 0) {
+            CommissionService::processSale(
+                $packageName,
+                $user->name,
+                $sponsorId,
+                $user,
+                initialStatus: 'Credited'
+            );
         }
+
+        Log::info('💳 [CASHFREE-GATEWAY] ✅ Active & Passive commissions credited to sponsor & upline!');
 
         // 4. Send branded welcome email notification
         try {

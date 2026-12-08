@@ -600,9 +600,18 @@ Route::get('/plans', function (Request $request) {
         return $p;
     }, $packages);
 
+    $queryRef = trim((string) $request->query('ref', ''));
+    if ($queryRef !== '') {
+        session(['active_referral_code' => $queryRef]);
+    }
+    $referralCode = trim((string) ($queryRef !== '' ? $queryRef : session('active_referral_code', '')));
+    $referralSponsor = $referralCode !== '' ? CommissionService::findUserByAffiliateId($referralCode) : null;
+
     return view('plans', [
         'packages' => $packagesWithUpgrade,
         'currentPackage' => $currentPackage,
+        'referralCode' => $referralCode,
+        'referralSponsor' => $referralSponsor,
     ]);
 });
 Route::get('/packages', function (Request $request) {
@@ -1319,16 +1328,18 @@ Route::get('/buy-now', function (Request $request) {
         }
     }
 
-    $referralCode = trim((string) $request->query('ref', session('user.sponsor_id', 'SKL-ADMIN')));
+    $queryRef = trim((string) $request->query('ref', ''));
+    if ($queryRef !== '') {
+        session(['active_referral_code' => $queryRef]);
+    }
+
+    $referralCode = trim((string) ($queryRef !== '' ? $queryRef : session('active_referral_code', session('user.sponsor_id', 'SKL-ADMIN'))));
     $isDirectReferral = $referralCode === ''
         || in_array(strtoupper($referralCode), ['SKL-ADMIN', 'SL-ADMIN', 'ADMIN'], true);
     $referralSponsor = null;
 
     if (! $isDirectReferral) {
-        $referralSponsor = User::where('affiliate_id', $referralCode)
-            ->orWhere('email', $referralCode)
-            ->orWhere('phone', $referralCode)
-            ->first();
+        $referralSponsor = CommissionService::findUserByAffiliateId($referralCode);
     }
 
     return view('buy-now', [
@@ -1541,11 +1552,9 @@ Route::post('/process-buy-now', function (Request $request) {
     }
 
     // Verify referral code
-    $sponsor = User::where('affiliate_id', $referralCode)
-        ->orWhere('email', $referralCode)
-        ->orWhere('phone', $referralCode)
-        ->first();
-    $sponsorId = $sponsor ? ($sponsor->affiliate_id ?? $referralCode) : 'SKL-ADMIN';
+    $sponsor = CommissionService::findUserByAffiliateId($referralCode);
+    $isExplicitSponsor = $sponsor && ! in_array(strtoupper($referralCode), ['SKL-ADMIN', 'SL-ADMIN', 'ADMIN'], true);
+    $sponsorId = $isExplicitSponsor ? ($sponsor->affiliate_id ?? $referralCode) : 'SKL-ADMIN';
 
     $pkg = CommissionService::getPackageInfo($packageKey);
     $activePackageName = $pkg['name'];
@@ -1661,12 +1670,17 @@ Route::post('/process-buy-now', function (Request $request) {
             return back()->withInput()->with('error', 'Is email par pending order pehle se hai, par password match nahi hua. Kripya apna sahi password dalein.');
         }
 
+        $existingSponsor = trim((string) ($existingUser->sponsor_id ?? ''));
+        $hasRealExistingSponsor = $existingSponsor !== ''
+            && ! in_array(strtoupper($existingSponsor), ['SKL-ADMIN', 'SL-ADMIN', 'ADMIN'], true);
+        $resolvedSponsorId = ($hasRealExistingSponsor && ! $isExplicitSponsor) ? $existingSponsor : $sponsorId;
+
         $user = $existingUser;
         $user->update([
             'name' => $name,
             'phone' => $phone,
             'active_package' => $activePackageName,
-            'sponsor_id' => $sponsorId,
+            'sponsor_id' => $resolvedSponsorId,
             'payment_status' => 'pending',
         ]);
     } else {

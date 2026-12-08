@@ -23,7 +23,19 @@
             <!-- Sponsor ID -->
             <div class="form-group" style="text-align: left; margin-bottom: 1.5rem;">
                 <label style="font-size: 0.88rem; font-weight: 700; color: var(--text-body);">Sponsor / Referral ID (Auto-Locked)</label>
-                <input type="text" name="sponsor_id" class="form-control" value="{{ request('ref', session('user.affiliate_id', 'SKL-ADMIN')) }}" readonly style="background: rgba(5, 179, 150, 0.1); border-color: rgba(5, 179, 150, 0.35); color: #05B396; font-weight: 800; letter-spacing: 0.5px;">
+                @php
+                    $regRefCode = old('sponsor_id', $referralCode ?? request('ref', session('active_referral_code', session('user.affiliate_id', 'SKL-ADMIN'))));
+                @endphp
+                <input type="text" name="sponsor_id" class="form-control" value="{{ $regRefCode }}" readonly style="background: rgba(5, 179, 150, 0.1); border-color: rgba(5, 179, 150, 0.35); color: #05B396; font-weight: 800; letter-spacing: 0.5px;">
+                @if(!empty($referralSponsor))
+                    <div style="margin-top: 6px; font-size: 0.84rem; color: #34d399; font-weight: 700;">
+                        🔗 Referral link shared by <strong>{{ $referralSponsor->name }}</strong> (Affiliate ID: {{ $referralSponsor->affiliate_id }})
+                    </div>
+                @elseif(!empty($isDirectReferral))
+                    <div style="margin-top: 6px; font-size: 0.8rem; color: var(--text-body);">
+                        Referral source: <strong>SkillLearner Official (Direct)</strong>
+                    </div>
+                @endif
             </div>
 
             <!-- Visual Package Selector with 3D Images (No Amounts) -->
