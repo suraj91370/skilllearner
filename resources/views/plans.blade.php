@@ -20,6 +20,17 @@
         $activeSale = \App\Services\PackageService::getActiveFlashSale();
     @endphp
 
+    @if(!empty($referralSponsor))
+        <div style="max-width: 820px; margin: 0 auto 1.5rem; background: #f0fdfa; border: 1.5px solid #99f6e4; border-radius: 12px; padding: 0.9rem 1.25rem; color: #115e59; font-size: 0.92rem; text-align: center; font-weight: 600;">
+            🔗 Referral link shared by <strong>{{ $referralSponsor->name }}</strong>
+            (Affiliate ID: <strong>{{ $referralSponsor->affiliate_id }}</strong>)
+        </div>
+    @elseif(!empty($referralCode) && !in_array(strtoupper($referralCode), ['SKL-ADMIN', 'SL-ADMIN', 'ADMIN'], true))
+        <div style="max-width: 820px; margin: 0 auto 1.5rem; background: #fffbeb; border: 1.5px solid #fde68a; border-radius: 12px; padding: 0.9rem 1.25rem; color: #92400e; font-size: 0.9rem; text-align: center; font-weight: 600;">
+            Referral code <strong>{{ $referralCode }}</strong> was not recognized. Direct enrollment will still continue.
+        </div>
+    @endif
+
     @if($activeSale && $activeSale->isLive())
         <div style="max-width: 820px; margin: 0 auto 2rem; background: linear-gradient(135deg, #1e1b4b 0%, #311054 50%, #4c1d95 100%); border: 2px solid #a855f7; border-radius: 14px; padding: 1.1rem 1.6rem; box-shadow: 0 10px 30px rgba(168, 85, 247, 0.25); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem;">
             <div style="display: flex; align-items: center; gap: 12px;">
@@ -164,7 +175,7 @@
                 <!-- Action Buttons: Buy Now & Register -->
                 <div style="display: flex; flex-direction: column; gap: 0.65rem; margin-top: auto;">
                     @php
-                        $refParam = request('ref', '');
+                        $refParam = !empty($referralCode) ? $referralCode : request('ref', session('active_referral_code', ''));
                         $buyUrl = url('/buy-now?package=' . $pkg['id']) . ($refParam ? '&ref=' . urlencode($refParam) : '');
                     @endphp
                     @if(!empty($upgrade['is_upgrade']))

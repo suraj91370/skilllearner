@@ -195,7 +195,8 @@ class CommissionService
         $paymentVerifiedAt = $initialStatus === 'Credited' ? now() : null;
         $commissionStatus = $initialStatus;
         if ($initialStatus === 'Credited'
-            && (! $buyerUser?->email_verified_at || strtolower((string) $buyerUser->payment_status) !== 'paid')) {
+            && $buyerUser
+            && strtolower((string) $buyerUser->payment_status) !== 'paid') {
             $commissionStatus = 'Pending';
         }
 
@@ -402,8 +403,8 @@ class CommissionService
                 return null;
             }
 
-            if (! $user || ! $buyer->email_verified_at || strtolower((string) $buyer->payment_status) !== 'paid') {
-                Log::notice('Commission remains pending until its buyer has a verified email and paid account.', [
+            if (! $user || strtolower((string) $buyer->payment_status) !== 'paid') {
+                Log::notice('Commission remains pending until its buyer account is marked paid.', [
                     'commission_id' => $commission->id,
                     'buyer_user_id' => $commission->buyer_user_id,
                 ]);
@@ -526,7 +527,7 @@ class CommissionService
 
     public static function creditPendingCommissionsForBuyer(User $buyer): int
     {
-        if (! $buyer->email_verified_at || strtolower((string) $buyer->payment_status) !== 'paid') {
+        if (strtolower((string) $buyer->payment_status) !== 'paid') {
             return 0;
         }
 
@@ -838,15 +839,19 @@ class CommissionService
         }
 
         $affiliateId = trim($affiliateId);
+        $lowerCode = strtolower($affiliateId);
 
-        // Try exact affiliate ID match
-        $user = User::where('affiliate_id', $affiliateId)->first();
+        // Try exact or case-insensitive affiliate ID, email, or phone match
+        $user = User::whereRaw('LOWER(affiliate_id) = ?', [$lowerCode])
+            ->orWhereRaw('LOWER(email) = ?', [$lowerCode])
+            ->orWhere('phone', $affiliateId)
+            ->first();
         if ($user) {
             return $user;
         }
 
         // If ID matches SL-1234 or SKL-1234, try numeric ID
-        if (preg_match('/(?:SL|SKL)-(\d+)/i', $affiliateId, $m)) {
+        if (preg_match('/^(?:SL|SKL)-(\d+)$/i', $affiliateId, $m)) {
             $numericId = (int) $m[1];
             $user = User::find($numericId);
             if ($user) {

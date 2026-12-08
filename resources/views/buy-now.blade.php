@@ -100,7 +100,7 @@
             <input type="hidden" name="package" id="hiddenPackageInput" value="{{ $selectedPackage['id'] }}">
 
             {{-- Hidden input for referral code so affiliate tracking works without UI clutter --}}
-            <input type="hidden" name="referral_code" id="referralCodeInput" value="{{ old('referral_code', request('ref', session('user.sponsor_id', 'SKL-ADMIN'))) }}">
+            <input type="hidden" name="referral_code" id="referralCodeInput" value="{{ old('referral_code', $referralCode ?? request('ref', session('active_referral_code', session('user.sponsor_id', 'SKL-ADMIN')))) }}">
 
             <div class="checkout-layout-grid">
                 

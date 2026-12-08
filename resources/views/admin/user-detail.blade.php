@@ -103,6 +103,18 @@
                                 <span>📧 {{ $user->email }}</span>
                                 <span>📱 {{ $user->phone ?? 'No phone' }}</span>
                                 <span style="color: #05B396; font-weight: 700;">ID: {{ $user->affiliate_id ?? 'N/A' }}</span>
+                                <span style="color: #475569; font-weight: 700;">
+                                    🔗 Referred By:
+                                    @if(!empty($sponsor))
+                                        <a href="{{ route('admin.users.show', $sponsor->id) }}" style="color: #1d4ed8; text-decoration: none;">
+                                            {{ $sponsor->name }} ({{ $sponsor->affiliate_id ?? $user->sponsor_id }})
+                                        </a>
+                                    @elseif(in_array(strtoupper((string) $user->sponsor_id), ['SKL-ADMIN', 'SL-ADMIN', 'ADMIN'], true) || empty($user->sponsor_id))
+                                        SkillLearner Official (Direct)
+                                    @else
+                                        {{ $user->sponsor_id }}
+                                    @endif
+                                </span>
                             </div>
                         </div>
                     </div>

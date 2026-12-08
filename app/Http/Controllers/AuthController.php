@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Course;
 use App\Models\User;
 use App\Models\UserCourse;
+use App\Services\CommissionService;
 use App\Services\ContactValidationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -180,13 +181,27 @@ class AuthController extends Controller
     /**
      * Display the registration page.
      */
-    public function showRegisterForm(): View|RedirectResponse
+    public function showRegisterForm(Request $request): View|RedirectResponse
     {
         if (Auth::check()) {
             return redirect()->route('portal.dashboard');
         }
 
-        return view('register');
+        $queryRef = trim((string) $request->query('ref', ''));
+        if ($queryRef !== '') {
+            session(['active_referral_code' => $queryRef]);
+        }
+
+        $referralCode = trim((string) ($queryRef !== '' ? $queryRef : session('active_referral_code', 'SKL-ADMIN')));
+        $isDirectReferral = $referralCode === ''
+            || in_array(strtoupper($referralCode), ['SKL-ADMIN', 'SL-ADMIN', 'ADMIN'], true);
+        $referralSponsor = ! $isDirectReferral ? CommissionService::findUserByAffiliateId($referralCode) : null;
+
+        return view('register', [
+            'referralCode' => $referralCode,
+            'referralSponsor' => $referralSponsor,
+            'isDirectReferral' => $isDirectReferral,
+        ]);
     }
 
     /**
