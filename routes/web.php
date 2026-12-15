@@ -1599,6 +1599,8 @@ Route::post('/process-buy-now', function (Request $request) {
             $payablePrice = max(0, $payablePrice - $couponDiscount);
         }
 
+        $previousPackageName = $authUser->active_package;
+
         // Upgrade user active package
         $authUser->update([
             'active_package' => $activePackageName,
@@ -1632,7 +1634,7 @@ Route::post('/process-buy-now', function (Request $request) {
             'original_amount' => $packagePrice,
             'discount' => $upgrade['discount'],
             'is_upgrade' => true,
-            'previous_package' => $authUser->active_package,
+            'previous_package' => $previousPackageName,
             'transaction_id' => 'PENDING',
             'status' => 'Pending',
             'user_id' => $authUser->id,
@@ -1651,7 +1653,8 @@ Route::post('/process-buy-now', function (Request $request) {
             $authUser->name,
             $authUser->sponsor_id ?? $sponsorId,
             $authUser,
-            initialStatus: 'Pending'
+            initialStatus: 'Pending',
+            previousPackageName: $previousPackageName
         );
 
         return redirect('/payment-status')->with('success', "Aapka package {$activePackageName} me upgrade order create ho gaya hai! ₹{$upgrade['discount']} ki chhoot mili hai. Payable: ₹{$payablePrice}.");

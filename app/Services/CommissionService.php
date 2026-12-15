@@ -182,6 +182,7 @@ class CommissionService
      * @param  string|null  $sponsorAffiliateId  Affiliate ID of direct sponsor
      * @param  User|null  $buyerUser  Buyer model if registered
      * @param  string  $initialStatus  'Pending' (default) or 'Credited'
+     * @param  string|null  $previousPackageName  Buyer's lower package before an upgrade
      * @return array Summary of distributed commissions
      */
     public static function processSale(
@@ -189,9 +190,11 @@ class CommissionService
         string $buyerName,
         ?string $sponsorAffiliateId = null,
         ?User $buyerUser = null,
-        string $initialStatus = 'Pending'
+        string $initialStatus = 'Pending',
+        ?string $previousPackageName = null
     ): array {
         $pkg = self::getPackageInfo($packageSlugOrName);
+        $previousPkg = self::resolvePreviousUpgradePackage($previousPackageName, $pkg);
         $paymentVerifiedAt = $initialStatus === 'Credited' ? now() : null;
         $commissionStatus = $initialStatus;
         if ($initialStatus === 'Credited'
@@ -218,69 +221,67 @@ class CommissionService
         $tier1User = self::findUserByAffiliateId($sponsorAffiliateId);
 
         if ($tier1User) {
-            $buyerActiveIncome = (float) $pkg['active_income'];
+            $activeAmount = self::calculateDifferentialCommissionAmount(
+                targetPkg: $pkg,
+                previousPkg: $previousPkg,
+                recipientUser: $tier1User,
+                buyerUser: $buyerUser,
+                buyerName: $buyerName,
+                isPassive: false
+            );
 
-            // Cap active income to the sponsor's own active package tier:
-            // e.g. If sponsor owns Growth Package (Active: ₹840) and buyer buys Advance Package (Active: ₹1900),
-            // sponsor receives only up to Growth Package's active income: ₹840.
-            if (! empty($tier1User->active_package)) {
-                $sponsorPkg = self::getPackageInfo($tier1User->active_package);
-                $sponsorMaxActive = (float) ($sponsorPkg['active_income'] ?? $buyerActiveIncome);
-                $activeAmount = min($buyerActiveIncome, $sponsorMaxActive);
-            } else {
-                $activeAmount = $buyerActiveIncome;
-            }
-
-            // If already verified/credited upon sale, credit immediately
-            if ($commissionStatus === 'Credited') {
-                self::creditUserEarnings($tier1User, $activeAmount, isPassive: false);
-            }
-
-            // Log commission in database
-            $comm1 = Commission::create([
-                'user_id' => $tier1User->id,
-                'buyer_user_id' => $buyerUser?->id,
-                'buyer_name' => $buyerName,
-                'package_name' => $pkg['name'],
-                'amount' => $activeAmount,
-                'commission_type' => 'Active Income (Tier-1)',
-                'status' => $commissionStatus,
-                'payment_verified_at' => $paymentVerifiedAt,
-            ]);
-
-            // Sync session if currently logged in as Tier 1 user
-            if ($commissionStatus === 'Credited') {
-                self::syncCurrentSessionIfMatched($tier1User->id, $activeAmount, isPassive: false, commission: [
-                    'name' => $buyerName,
-                    'package' => $pkg['name'],
+            if ($activeAmount > 0) {
+                // Log commission in database before crediting so rolling earnings include this record
+                $comm1 = Commission::create([
+                    'user_id' => $tier1User->id,
+                    'buyer_user_id' => $buyerUser?->id,
+                    'buyer_name' => $buyerName,
+                    'package_name' => $pkg['name'],
                     'amount' => $activeAmount,
-                    'type' => 'Active Income (Tier-1)',
-                    'time' => 'Just now',
+                    'commission_type' => 'Active Income (Tier-1)',
                     'status' => $commissionStatus,
+                    'payment_verified_at' => $paymentVerifiedAt,
                 ]);
 
-                // Dispatch active referral email
-                EmailNotificationService::sendActiveReferral($tier1User, $activeAmount, $buyerName, $pkg['name']);
-            } else {
-                // Add pending entry to session commission log without inflating wallet
-                self::appendSessionCommissionOnly($tier1User->id, [
-                    'name' => $buyerName,
-                    'package' => $pkg['name'],
+                // If already verified/credited upon sale, credit immediately
+                if ($commissionStatus === 'Credited') {
+                    self::creditUserEarnings($tier1User, $activeAmount, isPassive: false);
+                }
+
+                // Sync session if currently logged in as Tier 1 user
+                if ($commissionStatus === 'Credited') {
+                    self::syncCurrentSessionIfMatched($tier1User->id, $activeAmount, isPassive: false, commission: [
+                        'name' => $buyerName,
+                        'package' => $pkg['name'],
+                        'amount' => $activeAmount,
+                        'type' => 'Active Income (Tier-1)',
+                        'time' => 'Just now',
+                        'status' => $commissionStatus,
+                    ]);
+
+                    // Dispatch active referral email
+                    EmailNotificationService::sendActiveReferral($tier1User, $activeAmount, $buyerName, $pkg['name']);
+                } else {
+                    // Add pending entry to session commission log without inflating wallet
+                    self::appendSessionCommissionOnly($tier1User->id, [
+                        'name' => $buyerName,
+                        'package' => $pkg['name'],
+                        'amount' => $activeAmount,
+                        'type' => 'Active Income (Tier-1)',
+                        'time' => 'Just now',
+                        'status' => 'Pending',
+                    ]);
+                }
+
+                $results['tier1'] = [
+                    'commission_id' => $comm1->id,
+                    'user_id' => $tier1User->id,
+                    'name' => $tier1User->name,
                     'amount' => $activeAmount,
-                    'type' => 'Active Income (Tier-1)',
-                    'time' => 'Just now',
-                    'status' => 'Pending',
-                ]);
+                    'type' => 'Active Income',
+                    'status' => $commissionStatus,
+                ];
             }
-
-            $results['tier1'] = [
-                'commission_id' => $comm1->id,
-                'user_id' => $tier1User->id,
-                'name' => $tier1User->name,
-                'amount' => $activeAmount,
-                'type' => 'Active Income',
-                'status' => $commissionStatus,
-            ];
 
             // ==========================================
             // LEVEL 2: SPONSOR'S SPONSOR (PASSIVE INCOME)
@@ -291,70 +292,70 @@ class CommissionService
 
                 // Ensure Tier 2 is a distinct user and exists
                 if ($tier2User && $tier2User->id !== $tier1User->id) {
-                    $buyerPassiveIncome = (float) $pkg['passive_income'];
+                    $passiveAmount = self::calculateDifferentialCommissionAmount(
+                        targetPkg: $pkg,
+                        previousPkg: $previousPkg,
+                        recipientUser: $tier2User,
+                        buyerUser: $buyerUser,
+                        buyerName: $buyerName,
+                        isPassive: true
+                    );
 
-                    // Cap passive income to Tier-2 sponsor's own active package tier:
-                    if (! empty($tier2User->active_package)) {
-                        $tier2Pkg = self::getPackageInfo($tier2User->active_package);
-                        $tier2MaxPassive = (float) ($tier2Pkg['passive_income'] ?? $buyerPassiveIncome);
-                        $passiveAmount = min($buyerPassiveIncome, $tier2MaxPassive);
-                    } else {
-                        $passiveAmount = $buyerPassiveIncome;
-                    }
-
-                    // If already verified/credited upon sale, credit immediately
-                    if ($commissionStatus === 'Credited') {
-                        self::creditUserEarnings($tier2User, $passiveAmount, isPassive: true);
-                    }
-
-                    // Log commission in database
-                    $comm2 = Commission::create([
-                        'user_id' => $tier2User->id,
-                        'buyer_user_id' => $buyerUser?->id,
-                        'buyer_name' => "{$buyerName} (via {$tier1User->name})",
-                        'package_name' => $pkg['name'],
-                        'amount' => $passiveAmount,
-                        'commission_type' => 'Passive Income (Tier-2)',
-                        'status' => $commissionStatus,
-                        'payment_verified_at' => $paymentVerifiedAt,
-                    ]);
-
-                    if ($commissionStatus === 'Credited') {
-                        self::syncCurrentSessionIfMatched($tier2User->id, $passiveAmount, isPassive: true, commission: [
-                            'name' => "{$buyerName} (via {$tier1User->name})",
-                            'package' => $pkg['name'],
+                    if ($passiveAmount > 0) {
+                        // Log commission in database before crediting so rolling earnings include this record
+                        $comm2 = Commission::create([
+                            'user_id' => $tier2User->id,
+                            'buyer_user_id' => $buyerUser?->id,
+                            'buyer_name' => "{$buyerName} (via {$tier1User->name})",
+                            'package_name' => $pkg['name'],
                             'amount' => $passiveAmount,
-                            'type' => 'Passive Income (Tier-2)',
-                            'time' => 'Just now',
+                            'commission_type' => 'Passive Income (Tier-2)',
                             'status' => $commissionStatus,
+                            'payment_verified_at' => $paymentVerifiedAt,
                         ]);
 
-                        // Dispatch passive referral email
-                        EmailNotificationService::sendPassiveReferral(
-                            $tier2User,
-                            $passiveAmount,
-                            "{$buyerName} (via {$tier1User->name})",
-                            $pkg['name']
-                        );
-                    } else {
-                        self::appendSessionCommissionOnly($tier2User->id, [
-                            'name' => "{$buyerName} (via {$tier1User->name})",
-                            'package' => $pkg['name'],
+                        // If already verified/credited upon sale, credit immediately
+                        if ($commissionStatus === 'Credited') {
+                            self::creditUserEarnings($tier2User, $passiveAmount, isPassive: true);
+                        }
+
+                        if ($commissionStatus === 'Credited') {
+                            self::syncCurrentSessionIfMatched($tier2User->id, $passiveAmount, isPassive: true, commission: [
+                                'name' => "{$buyerName} (via {$tier1User->name})",
+                                'package' => $pkg['name'],
+                                'amount' => $passiveAmount,
+                                'type' => 'Passive Income (Tier-2)',
+                                'time' => 'Just now',
+                                'status' => $commissionStatus,
+                            ]);
+
+                            // Dispatch passive referral email
+                            EmailNotificationService::sendPassiveReferral(
+                                $tier2User,
+                                $passiveAmount,
+                                "{$buyerName} (via {$tier1User->name})",
+                                $pkg['name']
+                            );
+                        } else {
+                            self::appendSessionCommissionOnly($tier2User->id, [
+                                'name' => "{$buyerName} (via {$tier1User->name})",
+                                'package' => $pkg['name'],
+                                'amount' => $passiveAmount,
+                                'type' => 'Passive Income (Tier-2)',
+                                'time' => 'Just now',
+                                'status' => 'Pending',
+                            ]);
+                        }
+
+                        $results['tier2'] = [
+                            'commission_id' => $comm2->id,
+                            'user_id' => $tier2User->id,
+                            'name' => $tier2User->name,
                             'amount' => $passiveAmount,
-                            'type' => 'Passive Income (Tier-2)',
-                            'time' => 'Just now',
-                            'status' => 'Pending',
-                        ]);
+                            'type' => 'Passive Income',
+                            'status' => $commissionStatus,
+                        ];
                     }
-
-                    $results['tier2'] = [
-                        'commission_id' => $comm2->id,
-                        'user_id' => $tier2User->id,
-                        'name' => $tier2User->name,
-                        'amount' => $passiveAmount,
-                        'type' => 'Passive Income',
-                        'status' => $commissionStatus,
-                    ];
                 }
             }
         }
@@ -365,6 +366,112 @@ class CommissionService
         // Hierarchy ends strictly at Level 2.
 
         return $results;
+    }
+
+    /**
+     * Resolve the previous package only when it represents a strictly lower upgrade tier.
+     */
+    private static function resolvePreviousUpgradePackage(?string $previousPackageName, array $targetPkg): ?array
+    {
+        if (empty($previousPackageName)) {
+            return null;
+        }
+
+        $prevKey = str_replace(' package', '', strtolower(trim($previousPackageName)));
+        if ($prevKey === '' || $prevKey === 'none' || $prevKey === 'null') {
+            return null;
+        }
+
+        $candidatePkg = self::getPackageInfo($previousPackageName);
+        $candidateId = strtolower((string) ($candidatePkg['id'] ?? ''));
+
+        if (! isset(self::PACKAGES[$prevKey]) && $candidateId === 'advance' && ! str_contains($prevKey, 'advance')) {
+            return null;
+        }
+
+        $targetTier = self::PACKAGE_TIERS[$targetPkg['id']] ?? 0;
+        $prevTier = self::PACKAGE_TIERS[$candidatePkg['id']] ?? 0;
+
+        if ($prevTier <= 0 || $prevTier >= $targetTier) {
+            return null;
+        }
+
+        return $candidatePkg;
+    }
+
+    /**
+     * Calculate differential Active or Passive commission after capping to the recipient's
+     * package and deducting commissions already earned from the buyer's lower package.
+     */
+    private static function calculateDifferentialCommissionAmount(
+        array $targetPkg,
+        ?array $previousPkg,
+        User $recipientUser,
+        ?User $buyerUser,
+        string $buyerName,
+        bool $isPassive
+    ): float {
+        $incomeKey = $isPassive ? 'passive_income' : 'active_income';
+        $targetIncome = (float) ($targetPkg[$incomeKey] ?? 0);
+
+        if (! empty($recipientUser->active_package)) {
+            $recipientPkg = self::getPackageInfo($recipientUser->active_package);
+            $recipientMax = (float) ($recipientPkg[$incomeKey] ?? $targetIncome);
+            $entitledTotal = min($targetIncome, $recipientMax);
+        } else {
+            $entitledTotal = $targetIncome;
+        }
+
+        $previousLowerCapped = 0.0;
+        if ($previousPkg !== null) {
+            $prevIncome = (float) ($previousPkg[$incomeKey] ?? 0);
+            $previousLowerCapped = ! empty($recipientUser->active_package)
+                ? min($prevIncome, $recipientMax)
+                : $prevIncome;
+        }
+
+        $alreadyCredited = self::getAlreadyCreditedBuyerCommission($recipientUser, $buyerUser, $buyerName, $isPassive);
+        $alreadyReceived = max($alreadyCredited, $previousLowerCapped);
+
+        return max(0.0, round($entitledTotal - $alreadyReceived, 2));
+    }
+
+    /**
+     * Sum already-credited Active or Passive commissions received by a recipient for the same buyer.
+     */
+    private static function getAlreadyCreditedBuyerCommission(
+        User $recipientUser,
+        ?User $buyerUser,
+        string $buyerName,
+        bool $isPassive
+    ): float {
+        $typePrefix = $isPassive ? 'Passive Income%' : 'Active Income%';
+        $escapedBuyerName = addcslashes($buyerName, '\\%_');
+
+        $query = Commission::query()
+            ->where('user_id', $recipientUser->id)
+            ->where('status', 'Credited')
+            ->where('commission_type', 'like', $typePrefix);
+
+        if ($buyerUser) {
+            $query->where(function ($q) use ($buyerUser, $buyerName, $escapedBuyerName) {
+                $q->where('buyer_user_id', $buyerUser->id)
+                    ->orWhere(function ($unlinked) use ($buyerName, $escapedBuyerName) {
+                        $unlinked->whereNull('buyer_user_id')
+                            ->where(function ($nameQuery) use ($buyerName, $escapedBuyerName) {
+                                $nameQuery->where('buyer_name', $buyerName)
+                                    ->orWhere('buyer_name', 'like', "{$escapedBuyerName} (via %");
+                            });
+                    });
+            });
+        } else {
+            $query->where(function ($nameQuery) use ($buyerName, $escapedBuyerName) {
+                $nameQuery->where('buyer_name', $buyerName)
+                    ->orWhere('buyer_name', 'like', "{$escapedBuyerName} (via %");
+            });
+        }
+
+        return (float) $query->sum('amount');
     }
 
     /**
