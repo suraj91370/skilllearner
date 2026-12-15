@@ -442,7 +442,7 @@ class PackageUpgradePricingTest extends TestCase
                 'payment_method' => 'upi',
             ]);
 
-        $response->assertRedirect(route('order-summary'));
+        $response->assertRedirect('/payment-status');
         $this->assertSame('Basic Package', session('last_order.previous_package'));
 
         $activeComm = Commission::where('user_id', $sponsor->id)

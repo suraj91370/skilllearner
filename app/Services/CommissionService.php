@@ -231,12 +231,7 @@ class CommissionService
             );
 
             if ($activeAmount > 0) {
-                // If already verified/credited upon sale, credit immediately
-                if ($commissionStatus === 'Credited') {
-                    self::creditUserEarnings($tier1User, $activeAmount, isPassive: false);
-                }
-
-                // Log commission in database
+                // Log commission in database before crediting so rolling earnings include this record
                 $comm1 = Commission::create([
                     'user_id' => $tier1User->id,
                     'buyer_user_id' => $buyerUser?->id,
@@ -247,6 +242,11 @@ class CommissionService
                     'status' => $commissionStatus,
                     'payment_verified_at' => $paymentVerifiedAt,
                 ]);
+
+                // If already verified/credited upon sale, credit immediately
+                if ($commissionStatus === 'Credited') {
+                    self::creditUserEarnings($tier1User, $activeAmount, isPassive: false);
+                }
 
                 // Sync session if currently logged in as Tier 1 user
                 if ($commissionStatus === 'Credited') {
@@ -302,12 +302,7 @@ class CommissionService
                     );
 
                     if ($passiveAmount > 0) {
-                        // If already verified/credited upon sale, credit immediately
-                        if ($commissionStatus === 'Credited') {
-                            self::creditUserEarnings($tier2User, $passiveAmount, isPassive: true);
-                        }
-
-                        // Log commission in database
+                        // Log commission in database before crediting so rolling earnings include this record
                         $comm2 = Commission::create([
                             'user_id' => $tier2User->id,
                             'buyer_user_id' => $buyerUser?->id,
@@ -318,6 +313,11 @@ class CommissionService
                             'status' => $commissionStatus,
                             'payment_verified_at' => $paymentVerifiedAt,
                         ]);
+
+                        // If already verified/credited upon sale, credit immediately
+                        if ($commissionStatus === 'Credited') {
+                            self::creditUserEarnings($tier2User, $passiveAmount, isPassive: true);
+                        }
 
                         if ($commissionStatus === 'Credited') {
                             self::syncCurrentSessionIfMatched($tier2User->id, $passiveAmount, isPassive: true, commission: [
