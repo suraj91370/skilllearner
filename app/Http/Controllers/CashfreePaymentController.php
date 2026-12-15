@@ -87,6 +87,7 @@ class CashfreePaymentController extends Controller
 
         // 2. Calculate Differential Upgrade or New Enrollment Pricing
         $isUpgrade = false;
+        $previousPackageName = null;
         $payableAmount = $packagePrice;
         $targetUser = $authUser;
 
@@ -105,7 +106,8 @@ class CashfreePaymentController extends Controller
                     : back()->withInput()->with('error', "Aapka vartaman package ({$authUser->active_package}) is se uncha hai.");
             }
 
-            $isUpgrade = true;
+            $isUpgrade = (bool) ($upgrade['is_upgrade'] ?? true);
+            $previousPackageName = $isUpgrade ? $authUser->active_package : null;
             $payableAmount = $upgrade['payable_price'];
         } else {
             // Guest checkout: Check if email already exists
@@ -187,6 +189,7 @@ class CashfreePaymentController extends Controller
             'coupon_code' => $couponCode ?: null,
             'coupon_discount' => $couponDiscount,
             'is_upgrade' => $isUpgrade,
+            'previous_package' => $previousPackageName,
             'sponsor_id' => $targetUser->sponsor_id ?? $sponsorId,
             'payment_method' => 'cashfree',
             'created_at' => now()->toDateTimeString(),
@@ -211,6 +214,10 @@ class CashfreePaymentController extends Controller
             'coupon_discount' => $couponDiscount,
             'payment_method' => 'cashfree',
             'payment_status' => 'pending',
+            'gateway_payload' => [
+                'is_upgrade' => $isUpgrade,
+                'previous_package' => $previousPackageName,
+            ],
         ]);
         $orderData['db_order_id'] = $dbOrder->id;
 
@@ -389,6 +396,10 @@ class CashfreePaymentController extends Controller
         }
 
         $packageName = $dbOrder?->package_name ?? ($sessionOrder['package_name'] ?? $user->active_package);
+        $wasPaid = strtolower((string) $user->payment_status) === 'paid';
+        $orderPayload = is_array($dbOrder?->gateway_payload) ? $dbOrder->gateway_payload : [];
+        $previousPackageName = ($wasPaid ? $user->active_package : null)
+            ?: ($orderPayload['previous_package'] ?? ($sessionOrder['previous_package'] ?? null));
 
         Log::info("💳 [CASHFREE-GATEWAY] 👤 Activating User: #{$user->id} - {$user->name} ({$user->email})");
         Log::info("💳 [CASHFREE-GATEWAY] 📦 Setting Active Package: {$packageName}");
@@ -425,7 +436,8 @@ class CashfreePaymentController extends Controller
                 $user->name,
                 $sponsorId,
                 $user,
-                initialStatus: 'Credited'
+                initialStatus: 'Credited',
+                previousPackageName: $previousPackageName
             );
         }
 

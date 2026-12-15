@@ -65,11 +65,17 @@ class ReferralController extends Controller
         $displayList = $referrals->map(function ($ref) use ($user) {
             $amount = 0.0;
             if ($user) {
-                $comm = Commission::where('user_id', $user->id)
+                $amount = (float) Commission::where('user_id', $user->id)
                     ->where(function ($q) use ($ref) {
-                        $q->where('buyer_name', $ref->name)
-                            ->orWhere('buyer_name', 'like', "%{$ref->name}%")
-                            ->orWhere('buyer_name', 'like', "%{$ref->email}%");
+                        $q->where('buyer_user_id', $ref->id)
+                            ->orWhere(function ($legacy) use ($ref) {
+                                $legacy->whereNull('buyer_user_id')
+                                    ->where(function ($nameQuery) use ($ref) {
+                                        $nameQuery->where('buyer_name', $ref->name)
+                                            ->orWhere('buyer_name', 'like', "%{$ref->name}%")
+                                            ->orWhere('buyer_name', 'like', "%{$ref->email}%");
+                                    });
+                            });
                     })
                     ->where(function ($q) {
                         $q->where('commission_type', 'like', '%Active%')
@@ -77,11 +83,7 @@ class ReferralController extends Controller
                             ->orWhere('commission_type', 'like', '%Direct%');
                     })
                     ->where('status', 'Credited')
-                    ->first();
-
-                if ($comm) {
-                    $amount = (float) $comm->amount;
-                }
+                    ->sum('amount');
             }
 
             return [
@@ -186,22 +188,24 @@ class ReferralController extends Controller
 
             $amount = 0.0;
             if ($user) {
-                $comm = Commission::where('user_id', $user->id)
+                $amount = (float) Commission::where('user_id', $user->id)
                     ->where(function ($q) use ($pu) {
-                        $q->where('buyer_name', $pu->name)
-                            ->orWhere('buyer_name', 'like', "%{$pu->name}%")
-                            ->orWhere('buyer_name', 'like', "%{$pu->email}%");
+                        $q->where('buyer_user_id', $pu->id)
+                            ->orWhere(function ($legacy) use ($pu) {
+                                $legacy->whereNull('buyer_user_id')
+                                    ->where(function ($nameQuery) use ($pu) {
+                                        $nameQuery->where('buyer_name', $pu->name)
+                                            ->orWhere('buyer_name', 'like', "%{$pu->name}%")
+                                            ->orWhere('buyer_name', 'like', "%{$pu->email}%");
+                                    });
+                            });
                     })
                     ->where(function ($q) {
                         $q->where('commission_type', 'like', '%Passive%')
                             ->orWhere('commission_type', 'like', '%Tier-2%');
                     })
                     ->where('status', 'Credited')
-                    ->first();
-
-                if ($comm) {
-                    $amount = (float) $comm->amount;
-                }
+                    ->sum('amount');
             }
 
             return [

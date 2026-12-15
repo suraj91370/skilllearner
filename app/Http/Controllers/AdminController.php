@@ -668,12 +668,14 @@ class AdminController extends Controller
         // 5. If requested, distribute commissions to upline
         if ($distributeCommission && $paymentStatus === 'paid') {
             $sponsorId = $user->sponsor_id ?? 'SL-ADMIN';
+            $previousPackageName = strtolower((string) $oldPaymentStatus) === 'paid' ? $oldPackage : null;
             CommissionService::processSale(
                 $packageName,
                 $user->name,
                 $sponsorId,
                 $user,
-                initialStatus: 'Credited'
+                initialStatus: 'Credited',
+                previousPackageName: $previousPackageName
             );
         }
 
