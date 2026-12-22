@@ -105,7 +105,7 @@
             </div>
 
             <!-- WhatsApp Direct Assist -->
-            <a href="https://wa.me/918318373108" target="_blank" rel="noopener noreferrer" style="background: rgba(16, 185, 129, 0.08); border: 1.5px solid rgba(16, 185, 129, 0.3); border-radius: 16px; padding: 1.1rem 1.4rem; display: flex; align-items: center; gap: 14px; text-decoration: none; transition: all 0.2s ease;">
+            <a href="https://wa.me/{{ \App\Models\Setting::whatsappDigits() }}" target="_blank" rel="noopener noreferrer" style="background: rgba(16, 185, 129, 0.08); border: 1.5px solid rgba(16, 185, 129, 0.3); border-radius: 16px; padding: 1.1rem 1.4rem; display: flex; align-items: center; gap: 14px; text-decoration: none; transition: all 0.2s ease;">
                 <div style="width: 42px; height: 42px; border-radius: 50%; background: #10B981; color: #ffffff; display: flex; align-items: center; justify-content: center; font-size: 1.3rem; flex-shrink: 0;">
                     💬
                 </div>
