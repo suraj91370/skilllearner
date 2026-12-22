@@ -150,7 +150,7 @@
                             </div>
                             <div>
                                 <label class="clean-form-label">WhatsApp Support Number</label>
-                                <input type="text" name="contact_whatsapp" value="{{ old('contact_whatsapp', $settings['contact_whatsapp'] ?? '+91 83183 73108') }}" placeholder="+91..." class="clean-form-input">
+                                <input type="text" name="contact_whatsapp" value="{{ old('contact_whatsapp', $settings['contact_whatsapp'] ?? '+91 70394 94362') }}" placeholder="+91..." class="clean-form-input">
                             </div>
                         </div>
 

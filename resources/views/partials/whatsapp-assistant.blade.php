@@ -1,12 +1,12 @@
 @php
     $waEnabled = \App\Models\Setting::get('whatsapp_bot_enabled', '1') === '1';
-    $waRawNumber = \App\Models\Setting::get('contact_whatsapp', '+91 83183 73108');
+    $waRawNumber = \App\Models\Setting::get('contact_whatsapp', '+91 70394 94362');
     $waDigits = preg_replace('/[^0-9]/', '', (string) $waRawNumber);
     if (strlen($waDigits) === 10) {
         $waDigits = '91'.$waDigits;
     }
     if (empty($waDigits)) {
-        $waDigits = '918318373108';
+        $waDigits = '917039494362';
     }
     $supportEmail = \App\Models\Setting::get('contact_email', 'support@skilllearner.org');
     $siteName = \App\Models\Setting::get('site_name', 'SkillLearner');
@@ -42,7 +42,7 @@
 
     $waAssistantConfig = [
         'phone' => $waDigits,
-        'displayPhone' => $waRawNumber ?: '+91 83183 73108',
+        'displayPhone' => $waRawNumber ?: '+91 70394 94362',
         'email' => $supportEmail,
         'siteName' => $siteName,
         'userName' => $waUserName,

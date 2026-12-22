@@ -79,7 +79,7 @@ class Setting extends Model
             'site_favicon' => 'favicon.png',
             'contact_email' => 'support@skilllearner.org',
             'contact_phone' => '+91 83183 73108',
-            'contact_whatsapp' => '+91 83183 73108',
+            'contact_whatsapp' => '+91 70394 94362',
             'whatsapp_bot_enabled' => '1',
             'contact_address' => 'Mumbai, Maharashtra, India',
             'social_instagram' => 'https://instagram.com/skilllearner',
