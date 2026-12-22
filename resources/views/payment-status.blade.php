@@ -195,8 +195,12 @@
             <!-- Action Buttons -->
             <div class="payment-actions-wrapper" style="display: flex; gap: 12px; justify-content: center; flex-wrap: wrap;">
                 <!-- Fast Track WhatsApp Verification -->
-                <a href="https://api.whatsapp.com/send?phone=918318373108&text=Hello%20SkillLearner%20Admin,%20I%20have%20completed%20payment%20for%20{{ urlencode($packageName) }}%20(₹{{ $amount }}).%20My%20Order%20ID%20is%20{{ $orderId }}%20and%20UTR%20is%20{{ $transactionId }}.%20Please%20verify%20my%20account." target="_blank" class="btn" style="background: #25d366; color: #fff; font-size: 0.95rem; font-weight: 800; padding: 0.85rem 1.6rem; border-radius: 10px; text-decoration: none; display: inline-flex; align-items: center; gap: 8px;">
-                    <span>📲 Send UTR on WhatsApp: 8318373108</span>
+                @php
+                    $waSupportDigits = \App\Models\Setting::whatsappDigits();
+                    $waSupportDisplay = \App\Models\Setting::whatsappDisplayNumber();
+                @endphp
+                <a href="https://wa.me/{{ $waSupportDigits }}?text={{ urlencode("Hello SkillLearner Admin, I have completed payment for {$packageName} (₹{$amount}). My Order ID is {$orderId} and UTR is {$transactionId}. Please verify my account.") }}" target="_blank" rel="noopener noreferrer" class="btn" style="background: #25d366; color: #fff; font-size: 0.95rem; font-weight: 800; padding: 0.85rem 1.6rem; border-radius: 10px; text-decoration: none; display: inline-flex; align-items: center; gap: 8px;">
+                    <span>📲 Send UTR on WhatsApp: {{ $waSupportDisplay }}</span>
                 </a>
 
                 <!-- Check/Refresh Status -->

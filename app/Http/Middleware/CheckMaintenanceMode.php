@@ -53,7 +53,7 @@ class CheckMaintenanceMode
             'endTime' => Setting::get('maintenance_end_time', 'Shortly'),
             'contactEmail' => Setting::get('contact_email', 'support@skilllearner.org'),
             'contactPhone' => Setting::get('contact_phone', '+91 98765 43210'),
-            'contactWhatsapp' => Setting::get('contact_whatsapp', '+91 98765 43210'),
+            'contactWhatsapp' => Setting::whatsappDisplayNumber(),
             'siteName' => Setting::get('site_name', 'SkillLearner'),
             'siteLogo' => Setting::get('site_logo', 'assets/logo.png'),
         ], 503);

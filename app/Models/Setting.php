@@ -200,6 +200,30 @@ class Setting extends Model
     }
 
     /**
+     * Get the normalized WhatsApp display number with fallback when unset or blank.
+     */
+    public static function whatsappDisplayNumber(): string
+    {
+        $raw = trim((string) static::get('contact_whatsapp', '+91 70394 94362'));
+
+        return $raw !== '' ? $raw : '+91 70394 94362';
+    }
+
+    /**
+     * Get normalized WhatsApp digits suitable for wa.me URLs.
+     */
+    public static function whatsappDigits(): string
+    {
+        $digits = preg_replace('/[^0-9]/', '', static::whatsappDisplayNumber());
+
+        if (strlen((string) $digits) === 10) {
+            return '91'.$digits;
+        }
+
+        return ! empty($digits) ? (string) $digits : '917039494362';
+    }
+
+    /**
      * Read local storage JSON backup.
      */
     protected static function readJsonBackup(): array
