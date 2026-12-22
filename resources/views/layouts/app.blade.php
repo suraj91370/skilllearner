@@ -1987,6 +1987,7 @@
         }
     </script>
     @include('partials.login-video-modal')
+    @include('partials.whatsapp-assistant')
     @stack('scripts')
 </body>
 </html>
