@@ -590,6 +590,9 @@
             if (body) {
                 body.scrollTop = body.scrollHeight;
             }
+
+
+            
         }
 
         function appendUserBubble(text) {
