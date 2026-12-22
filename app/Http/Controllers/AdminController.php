@@ -1330,6 +1330,7 @@ class AdminController extends Controller
             'contact_email' => ['nullable', 'email', 'max:100'],
             'contact_phone' => ['nullable', 'string', 'max:30'],
             'contact_whatsapp' => ['nullable', 'string', 'max:30'],
+            'whatsapp_bot_enabled' => ['nullable', 'boolean'],
             'contact_address' => ['nullable', 'string', 'max:500'],
             'social_instagram' => ['nullable', 'string', 'max:255'],
             'social_youtube' => ['nullable', 'string', 'max:255'],
@@ -1371,6 +1372,7 @@ class AdminController extends Controller
         ] as $field) {
             Setting::set($field, $validated[$field] ?? '');
         }
+        Setting::set('whatsapp_bot_enabled', $request->boolean('whatsapp_bot_enabled') ? '1' : '0');
 
         ActivityLog::record(
             'SETTINGS_GENERAL_UPDATED',

@@ -154,6 +154,17 @@
                             </div>
                         </div>
 
+                        <div style="margin-bottom: 1.3rem; padding: 0.85rem 1rem; background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 10px; display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap;">
+                            <div>
+                                <strong style="color: #065f46; font-size: 0.9rem;">💬 Interactive WhatsApp Q&amp;A Assistant Widget</strong>
+                                <div style="color: #047857; font-size: 0.78rem; margin-top: 2px;">Banking-style guided question &amp; answer widget on website &amp; student portal using the WhatsApp number above.</div>
+                            </div>
+                            <label style="display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 700; color: #065f46; font-size: 0.86rem;">
+                                <input type="checkbox" name="whatsapp_bot_enabled" value="1" {{ old('whatsapp_bot_enabled', $settings['whatsapp_bot_enabled'] ?? '1') === '1' ? 'checked' : '' }} style="width: 18px; height: 18px; accent-color: #10b981;">
+                                Enabled
+                            </label>
+                        </div>
+
                         <div style="margin-bottom: 1.8rem;">
                             <label class="clean-form-label">Official Registered / Physical Office Address</label>
                             <input type="text" name="contact_address" value="{{ old('contact_address', $settings['contact_address'] ?? 'Mumbai, Maharashtra, India') }}" class="clean-form-input">
