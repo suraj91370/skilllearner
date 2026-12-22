@@ -460,4 +460,80 @@ class PackageUpgradePricingTest extends TestCase
         $this->assertEqualsWithDelta($expectedDiffActive, (float) $activeComm->amount, 0.01);
         $this->assertEqualsWithDelta($expectedDiffPassive, (float) $passiveComm->amount, 0.01);
     }
+
+    public function test_differential_active_and_passive_deduction_works_across_all_higher_package_jumps(): void
+    {
+        Mail::fake();
+
+        $upgradePairs = [
+            ['basic', 'premium'],
+            ['basic', 'infinity'],
+            ['growth', 'premium'],
+            ['growth', 'infinity'],
+            ['advance', 'infinity'],
+            ['premium', 'infinity'],
+        ];
+
+        $upline = User::factory()->create([
+            'affiliate_id' => 'SL-ALLUP-'.Str::upper(Str::random(5)),
+            'active_package' => 'Infinity Package',
+            'payment_status' => 'paid',
+            'role' => 'affiliate',
+            'wallet_balance' => 0,
+            'passive_earning' => 0,
+            'total_earning' => 0,
+        ]);
+
+        $sponsor = User::factory()->create([
+            'affiliate_id' => 'SL-ALLSP-'.Str::upper(Str::random(5)),
+            'sponsor_id' => $upline->affiliate_id,
+            'active_package' => 'Infinity Package',
+            'payment_status' => 'paid',
+            'role' => 'affiliate',
+            'wallet_balance' => 0,
+            'passive_earning' => 0,
+            'total_earning' => 0,
+        ]);
+
+        foreach ($upgradePairs as [$fromSlug, $toSlug]) {
+            $fromPkg = CommissionService::getPackageInfo($fromSlug);
+            $toPkg = CommissionService::getPackageInfo($toSlug);
+
+            $buyer = User::factory()->create([
+                'name' => 'Matrix Buyer '.Str::upper(Str::random(5)),
+                'affiliate_id' => 'SL-MAT-'.Str::upper(Str::random(5)),
+                'sponsor_id' => $sponsor->affiliate_id,
+                'active_package' => $fromPkg['name'],
+                'payment_status' => 'paid',
+                'role' => 'affiliate',
+            ]);
+
+            $initial = CommissionService::processSale(
+                $fromPkg['name'],
+                $buyer->name,
+                $sponsor->affiliate_id,
+                $buyer,
+                initialStatus: 'Credited'
+            );
+
+            $this->assertEqualsWithDelta((float) $fromPkg['active_income'], (float) $initial['tier1']['amount'], 0.01);
+            $this->assertEqualsWithDelta((float) $fromPkg['passive_income'], (float) $initial['tier2']['amount'], 0.01);
+
+            $buyer->update(['active_package' => $toPkg['name']]);
+            $upgrade = CommissionService::processSale(
+                $toPkg['name'],
+                $buyer->name,
+                $sponsor->affiliate_id,
+                $buyer,
+                initialStatus: 'Credited',
+                previousPackageName: $fromPkg['name']
+            );
+
+            $expectedActiveDiff = round((float) $toPkg['active_income'] - (float) $fromPkg['active_income'], 2);
+            $expectedPassiveDiff = round((float) $toPkg['passive_income'] - (float) $fromPkg['passive_income'], 2);
+
+            $this->assertEqualsWithDelta($expectedActiveDiff, (float) $upgrade['tier1']['amount'], 0.01);
+            $this->assertEqualsWithDelta($expectedPassiveDiff, (float) $upgrade['tier2']['amount'], 0.01);
+        }
+    }
 }

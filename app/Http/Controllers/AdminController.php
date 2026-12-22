@@ -2211,6 +2211,11 @@ class AdminController extends Controller
         // If user account is linked or exists, activate it
         $user = $order->user ?: User::where('email', $order->buyer_email)->first();
         if ($user) {
+            $wasPaid = strtolower((string) $user->payment_status) === 'paid';
+            $orderPayload = is_array($order->gateway_payload) ? $order->gateway_payload : [];
+            $previousPackageName = ($wasPaid ? $user->active_package : null)
+                ?: ($orderPayload['previous_package'] ?? null);
+
             $user->update([
                 'payment_status' => 'paid',
                 'active_package' => $order->package_name,
@@ -2238,7 +2243,8 @@ class AdminController extends Controller
                     $user->name,
                     $sponsorCode,
                     $user,
-                    initialStatus: 'Credited'
+                    initialStatus: 'Credited',
+                    previousPackageName: $previousPackageName
                 );
             }
 
