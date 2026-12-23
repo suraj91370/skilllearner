@@ -165,6 +165,46 @@
                             </label>
                         </div>
 
+                        <div style="margin-bottom: 1.6rem; padding: 1.15rem 1.2rem; background: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: 12px;">
+                            <div style="display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 0.9rem;">
+                                <div>
+                                    <strong style="color: #0f172a; font-size: 0.92rem;">🤖 Meta WhatsApp Cloud API Auto-Reply Bot ("Hi" Menu on Real WhatsApp)</strong>
+                                    <div style="color: #475569; font-size: 0.78rem; margin-top: 2px;">Connect a dedicated / toll-free WhatsApp Business API number so sending "Hi" inside WhatsApp automatically replies with the interactive banking menu (1–8).</div>
+                                </div>
+                                <label style="display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 700; color: #0369a1; font-size: 0.86rem;">
+                                    <input type="checkbox" name="whatsapp_cloud_enabled" value="1" {{ old('whatsapp_cloud_enabled', $settings['whatsapp_cloud_enabled'] ?? '0') === '1' ? 'checked' : '' }} style="width: 18px; height: 18px; accent-color: #0284c7;">
+                                    Enable Cloud Bot
+                                </label>
+                            </div>
+
+                            <div style="background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 0.7rem 0.9rem; margin-bottom: 1rem; font-size: 0.78rem; color: #1e40af;">
+                                <strong>Webhook Callback URL (paste in Meta App Dashboard → WhatsApp → Configuration):</strong><br>
+                                <code style="user-select: all; background: #ffffff; padding: 3px 8px; border-radius: 5px; display: inline-block; margin-top: 4px; color: #0f172a;">{{ url('/webhook/whatsapp') }}</code>
+                            </div>
+
+                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 0.9rem;">
+                                <div>
+                                    <label class="clean-form-label">Meta Phone Number ID</label>
+                                    <input type="text" name="whatsapp_phone_number_id" value="{{ old('whatsapp_phone_number_id', $settings['whatsapp_phone_number_id'] ?? '') }}" placeholder="e.g. 512345678901234" class="clean-form-input">
+                                </div>
+                                <div>
+                                    <label class="clean-form-label">Webhook Verify Token</label>
+                                    <input type="text" name="whatsapp_verify_token" value="{{ old('whatsapp_verify_token', $settings['whatsapp_verify_token'] ?? 'skilllearner-wa-verify') }}" placeholder="skilllearner-wa-verify" class="clean-form-input">
+                                </div>
+                            </div>
+
+                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                                <div>
+                                    <label class="clean-form-label">Permanent Access Token</label>
+                                    <input type="password" name="whatsapp_access_token" value="" placeholder="{{ !empty($settings['whatsapp_access_token']) ? 'Already saved (leave blank to keep)' : 'EAAG...' }}" autocomplete="new-password" class="clean-form-input">
+                                </div>
+                                <div>
+                                    <label class="clean-form-label">Meta App Secret (Optional HMAC Security)</label>
+                                    <input type="password" name="whatsapp_app_secret" value="" placeholder="{{ !empty($settings['whatsapp_app_secret']) ? 'Already saved (leave blank to keep)' : 'App Secret from Meta Dashboard' }}" autocomplete="new-password" class="clean-form-input">
+                                </div>
+                            </div>
+                        </div>
+
                         <div style="margin-bottom: 1.8rem;">
                             <label class="clean-form-label">Official Registered / Physical Office Address</label>
                             <input type="text" name="contact_address" value="{{ old('contact_address', $settings['contact_address'] ?? 'Mumbai, Maharashtra, India') }}" class="clean-form-input">

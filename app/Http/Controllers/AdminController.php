@@ -1331,6 +1331,11 @@ class AdminController extends Controller
             'contact_phone' => ['nullable', 'string', 'max:30'],
             'contact_whatsapp' => ['nullable', 'string', 'max:30'],
             'whatsapp_bot_enabled' => ['nullable', 'boolean'],
+            'whatsapp_cloud_enabled' => ['nullable', 'boolean'],
+            'whatsapp_phone_number_id' => ['nullable', 'string', 'max:100'],
+            'whatsapp_access_token' => ['nullable', 'string', 'max:1000'],
+            'whatsapp_verify_token' => ['nullable', 'string', 'max:255'],
+            'whatsapp_app_secret' => ['nullable', 'string', 'max:255'],
             'contact_address' => ['nullable', 'string', 'max:500'],
             'social_instagram' => ['nullable', 'string', 'max:255'],
             'social_youtube' => ['nullable', 'string', 'max:255'],
@@ -1373,6 +1378,23 @@ class AdminController extends Controller
             Setting::set($field, $validated[$field] ?? '');
         }
         Setting::set('whatsapp_bot_enabled', $request->boolean('whatsapp_bot_enabled') ? '1' : '0');
+        Setting::set('whatsapp_cloud_enabled', $request->boolean('whatsapp_cloud_enabled') ? '1' : '0');
+        Setting::set('whatsapp_phone_number_id', trim((string) ($validated['whatsapp_phone_number_id'] ?? '')));
+
+        $verifyToken = trim((string) ($validated['whatsapp_verify_token'] ?? ''));
+        if ($verifyToken !== '') {
+            Setting::set('whatsapp_verify_token', $verifyToken);
+        } elseif (trim((string) Setting::get('whatsapp_verify_token', '')) === '') {
+            Setting::set('whatsapp_verify_token', 'skilllearner-wa-verify');
+        }
+
+        // Preserve secret credentials when password inputs are left empty
+        if (! empty($validated['whatsapp_access_token'])) {
+            Setting::set('whatsapp_access_token', trim((string) $validated['whatsapp_access_token']));
+        }
+        if (! empty($validated['whatsapp_app_secret'])) {
+            Setting::set('whatsapp_app_secret', trim((string) $validated['whatsapp_app_secret']));
+        }
 
         ActivityLog::record(
             'SETTINGS_GENERAL_UPDATED',
