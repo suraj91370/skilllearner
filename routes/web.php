@@ -25,6 +25,7 @@ use App\Http\Controllers\SocialCommunityController;
 use App\Http\Controllers\StudentCourseController;
 use App\Http\Controllers\VideoController;
 use App\Http\Controllers\WebinarController;
+use App\Http\Controllers\WhatsAppWebhookController;
 use App\Mail\AccountCreatedMail;
 use App\Mail\ActiveReferralMail;
 use App\Mail\ForgotPasswordMail;
@@ -1789,6 +1790,8 @@ Route::post('/process-buy-now', function (Request $request) {
 Route::post('/payment/cashfree/initiate', [CashfreePaymentController::class, 'initiatePayment'])->name('payment.cashfree.initiate');
 Route::get('/payment/cashfree/callback', [CashfreePaymentController::class, 'handleCallback'])->name('payment.cashfree.callback');
 Route::post('/payment/cashfree/webhook', [CashfreePaymentController::class, 'handleWebhook'])->name('payment.cashfree.webhook');
+Route::get('/webhook/whatsapp', [WhatsAppWebhookController::class, 'verify'])->name('whatsapp.webhook.verify');
+Route::post('/webhook/whatsapp', [WhatsAppWebhookController::class, 'handle'])->name('whatsapp.webhook.handle');
 Route::get('/email/verify/{user}/{hash}', [EmailVerificationController::class, 'verify'])
     ->middleware(['signed', 'throttle:6,1'])
     ->name('email.verify');
