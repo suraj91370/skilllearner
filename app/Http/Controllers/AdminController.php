@@ -1453,6 +1453,8 @@ class AdminController extends Controller
             Setting::set($key, $value ?? '');
         }
 
+        EmailNotificationService::applyConfiguredMailFrom();
+
         ActivityLog::record(
             'SETTINGS_NOTIFICATIONS_UPDATED',
             'content',

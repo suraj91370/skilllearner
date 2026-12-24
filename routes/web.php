@@ -643,13 +643,27 @@ Route::get('/contact', function () {
 });
 
 Route::post('/contact', function (Request $request) {
-    $request->validate([
+    $validated = $request->validate([
         'name' => 'required|string|max:120',
         'email' => 'required|email|max:150',
         'phone' => 'nullable|string|max:30',
         'subject' => 'nullable|string|max:150',
         'message' => 'required|string|max:2000',
     ]);
+
+    $sent = EmailNotificationService::sendContactInquiry(
+        name: $validated['name'],
+        email: $validated['email'],
+        phone: $validated['phone'] ?? null,
+        subject: $validated['subject'] ?? null,
+        messageBody: $validated['message']
+    );
+
+    if (! $sent) {
+        $lastErr = EmailNotificationService::getLastError() ?? 'SMTP Connection Failed';
+
+        return back()->withInput()->with('error', 'Message email ke zariye send nahi ho payi: '.$lastErr.'. Kripya WhatsApp ya email se sampark karein.');
+    }
 
     return back()->with('success', 'Thank you for reaching out! Our team has received your message and will get back to you shortly.');
 });
@@ -1909,6 +1923,8 @@ Route::prefix('/admin/emails-preview')->group(function () {
 
 // Interactive Web Email Testing Tool
 Route::match(['get', 'post'], '/admin/send-test-email', function (Request $request) {
+    EmailNotificationService::applyConfiguredMailFrom();
+
     $to = $request->input('to', config('mail.from.address', 'info@skilllearner.org'));
     $type = $request->input('type', 'passive');
     $result = null;
