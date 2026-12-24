@@ -6,6 +6,7 @@ use App\Mail\AccountCreatedMail;
 use App\Mail\ActiveReferralMail;
 use App\Mail\ForgotPasswordMail;
 use App\Mail\PassiveReferralMail;
+use App\Services\EmailNotificationService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Mail;
@@ -42,6 +43,8 @@ class SendTestEmail extends Command
         }
 
         $type = strtolower((string) $this->option('type'));
+
+        EmailNotificationService::applyConfiguredMailFrom();
 
         $this->info('====================================================');
         $this->info('        SKILLLEARNER EMAIL TESTING TOOL             ');

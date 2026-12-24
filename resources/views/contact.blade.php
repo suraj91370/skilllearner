@@ -39,6 +39,25 @@
     </div>
     @endif
 
+    @if(session('error') || $errors->any())
+    <div style="background: #fef2f2; border: 1.5px solid #fca5a5; border-radius: 16px; padding: 1.2rem 1.6rem; margin-bottom: 2.5rem; display: flex; align-items: flex-start; gap: 14px; box-shadow: 0 4px 15px rgba(153, 27, 27, 0.08);">
+        <span style="font-size: 1.5rem;">⚠️</span>
+        <div>
+            <h4 style="margin: 0; color: #991b1b; font-size: 1.05rem; font-weight: 800;">Unable to Send Message</h4>
+            @if(session('error'))
+                <p style="margin: 3px 0 0; color: #b91c1c; font-size: 0.92rem;">{{ session('error') }}</p>
+            @endif
+            @if($errors->any())
+                <ul style="margin: 6px 0 0; padding-left: 1.2rem; color: #b91c1c; font-size: 0.9rem;">
+                    @foreach($errors->all() as $err)
+                        <li>{{ $err }}</li>
+                    @endforeach
+                </ul>
+            @endif
+        </div>
+    </div>
+    @endif
+
     <div class="contact-page-layout" style="display: grid; grid-template-columns: 1fr 1.25fr; gap: 3.5rem; align-items: start;">
         
         <!-- LEFT COLUMN: 3 Contact Info Cards (Matching Reference Layout) -->
@@ -137,7 +156,7 @@
                     <label for="name" style="display: block; font-size: 0.95rem; font-weight: 700; color: #1e293b; margin-bottom: 0.5rem;">
                         Name <span style="color: #ef4444;">*</span>
                     </label>
-                    <input type="text" id="name" name="name" required placeholder="Enter your full name" class="contact-input" style="width: 100%; padding: 0.85rem 1.1rem; border-radius: 12px; border: 1.5px solid #e2e8f0; font-size: 0.96rem; color: #0f172a; outline: none; transition: border-color 0.2s, box-shadow 0.2s; font-family: inherit; background: #f8fafc;">
+                    <input type="text" id="name" name="name" value="{{ old('name') }}" required placeholder="Enter your full name" class="contact-input" style="width: 100%; padding: 0.85rem 1.1rem; border-radius: 12px; border: 1.5px solid #e2e8f0; font-size: 0.96rem; color: #0f172a; outline: none; transition: border-color 0.2s, box-shadow 0.2s; font-family: inherit; background: #f8fafc;">
                 </div>
 
                 <!-- Email Field -->
@@ -145,7 +164,7 @@
                     <label for="email" style="display: block; font-size: 0.95rem; font-weight: 700; color: #1e293b; margin-bottom: 0.5rem;">
                         Email <span style="color: #ef4444;">*</span>
                     </label>
-                    <input type="email" id="email" name="email" required placeholder="yourname@gmail.com" class="contact-input" style="width: 100%; padding: 0.85rem 1.1rem; border-radius: 12px; border: 1.5px solid #e2e8f0; font-size: 0.96rem; color: #0f172a; outline: none; transition: border-color 0.2s, box-shadow 0.2s; font-family: inherit; background: #f8fafc;">
+                    <input type="email" id="email" name="email" value="{{ old('email') }}" required placeholder="yourname@gmail.com" class="contact-input" style="width: 100%; padding: 0.85rem 1.1rem; border-radius: 12px; border: 1.5px solid #e2e8f0; font-size: 0.96rem; color: #0f172a; outline: none; transition: border-color 0.2s, box-shadow 0.2s; font-family: inherit; background: #f8fafc;">
                 </div>
 
                 <!-- Phone Field -->
@@ -153,7 +172,7 @@
                     <label for="phone" style="display: block; font-size: 0.95rem; font-weight: 700; color: #1e293b; margin-bottom: 0.5rem;">
                         Phone
                     </label>
-                    <input type="tel" id="phone" name="phone" placeholder="Enter your 10-digit mobile number" class="contact-input" style="width: 100%; padding: 0.85rem 1.1rem; border-radius: 12px; border: 1.5px solid #e2e8f0; font-size: 0.96rem; color: #0f172a; outline: none; transition: border-color 0.2s, box-shadow 0.2s; font-family: inherit; background: #f8fafc;">
+                    <input type="tel" id="phone" name="phone" value="{{ old('phone') }}" placeholder="Enter your 10-digit mobile number" class="contact-input" style="width: 100%; padding: 0.85rem 1.1rem; border-radius: 12px; border: 1.5px solid #e2e8f0; font-size: 0.96rem; color: #0f172a; outline: none; transition: border-color 0.2s, box-shadow 0.2s; font-family: inherit; background: #f8fafc;">
                 </div>
 
                 <!-- Subject Field -->
@@ -161,7 +180,7 @@
                     <label for="subject" style="display: block; font-size: 0.95rem; font-weight: 700; color: #1e293b; margin-bottom: 0.5rem;">
                         Subject
                     </label>
-                    <input type="text" id="subject" name="subject" placeholder="Course details, admission query, etc." class="contact-input" style="width: 100%; padding: 0.85rem 1.1rem; border-radius: 12px; border: 1.5px solid #e2e8f0; font-size: 0.96rem; color: #0f172a; outline: none; transition: border-color 0.2s, box-shadow 0.2s; font-family: inherit; background: #f8fafc;">
+                    <input type="text" id="subject" name="subject" value="{{ old('subject') }}" placeholder="Course details, admission query, etc." class="contact-input" style="width: 100%; padding: 0.85rem 1.1rem; border-radius: 12px; border: 1.5px solid #e2e8f0; font-size: 0.96rem; color: #0f172a; outline: none; transition: border-color 0.2s, box-shadow 0.2s; font-family: inherit; background: #f8fafc;">
                 </div>
 
                 <!-- Message Field -->
@@ -169,7 +188,7 @@
                     <label for="message" style="display: block; font-size: 0.95rem; font-weight: 700; color: #1e293b; margin-bottom: 0.5rem;">
                         Message <span style="color: #ef4444;">*</span>
                     </label>
-                    <textarea id="message" name="message" rows="4" required placeholder="Write your message here..." class="contact-input" style="width: 100%; padding: 0.85rem 1.1rem; border-radius: 12px; border: 1.5px solid #e2e8f0; font-size: 0.96rem; color: #0f172a; outline: none; transition: border-color 0.2s, box-shadow 0.2s; font-family: inherit; background: #f8fafc; resize: vertical;"></textarea>
+                    <textarea id="message" name="message" rows="4" required placeholder="Write your message here..." class="contact-input" style="width: 100%; padding: 0.85rem 1.1rem; border-radius: 12px; border: 1.5px solid #e2e8f0; font-size: 0.96rem; color: #0f172a; outline: none; transition: border-color 0.2s, box-shadow 0.2s; font-family: inherit; background: #f8fafc; resize: vertical;">{{ old('message') }}</textarea>
                 </div>
 
                 <!-- Submit Button matching SkillLearner colors -->

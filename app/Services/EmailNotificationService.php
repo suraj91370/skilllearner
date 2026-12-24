@@ -4,14 +4,17 @@ namespace App\Services;
 
 use App\Mail\AccountCreatedMail;
 use App\Mail\ActiveReferralMail;
+use App\Mail\ContactInquiryMail;
 use App\Mail\ForgotPasswordMail;
 use App\Mail\PassiveReferralMail;
 use App\Mail\PayoutProcessedMail;
 use App\Mail\VerifyEmailAddress;
+use App\Models\Setting;
 use App\Models\User;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Testing\Fakes\MailFake;
 use Throwable;
 
 class EmailNotificationService
@@ -27,6 +30,34 @@ class EmailNotificationService
     public static function getLastError(): ?string
     {
         return self::$lastError;
+    }
+
+    /**
+     * Sync mail.from config and live mailer sender from Admin Notification Settings.
+     */
+    public static function applyConfiguredMailFrom(): void
+    {
+        try {
+            $defaultAddress = (string) config('mail.from.address', 'info@skilllearner.org');
+            $defaultName = (string) config('mail.from.name', 'Skilllearner');
+
+            $configuredAddress = trim((string) Setting::get('mail_from_address', $defaultAddress));
+            $configuredName = trim((string) Setting::get('mail_from_name', $defaultName));
+
+            $fromAddress = filter_var($configuredAddress, FILTER_VALIDATE_EMAIL) ? $configuredAddress : $defaultAddress;
+            $fromName = $configuredName !== '' ? $configuredName : $defaultName;
+
+            config([
+                'mail.from.address' => $fromAddress,
+                'mail.from.name' => $fromName,
+            ]);
+
+            if (! (Mail::getFacadeRoot() instanceof MailFake) && $fromAddress !== '') {
+                Mail::alwaysFrom($fromAddress, $fromName);
+            }
+        } catch (Throwable $e) {
+            Log::debug('Could not sync configured mail sender: '.$e->getMessage());
+        }
     }
 
     /**
@@ -48,6 +79,8 @@ class EmailNotificationService
         }
 
         try {
+            self::applyConfiguredMailFrom();
+
             Mail::to($user->email, $user->name)->send(
                 new PassiveReferralMail(
                     userName: $user->name,
@@ -87,6 +120,8 @@ class EmailNotificationService
         }
 
         try {
+            self::applyConfiguredMailFrom();
+
             Mail::to($user->email, $user->name)->send(
                 new ActiveReferralMail(
                     userName: $user->name,
@@ -123,6 +158,8 @@ class EmailNotificationService
         }
 
         try {
+            self::applyConfiguredMailFrom();
+
             $mailable = new AccountCreatedMail(
                 userName: $user->name,
                 email: $user->email,
@@ -172,6 +209,8 @@ class EmailNotificationService
         }
 
         try {
+            self::applyConfiguredMailFrom();
+
             $verificationUrl = URL::temporarySignedRoute(
                 'email.verify',
                 now()->addDay(),
@@ -214,6 +253,8 @@ class EmailNotificationService
         }
 
         try {
+            self::applyConfiguredMailFrom();
+
             Mail::to($user->email, $user->name)->send(
                 new ForgotPasswordMail(
                     userName: $user->name,
@@ -254,6 +295,8 @@ class EmailNotificationService
         }
 
         try {
+            self::applyConfiguredMailFrom();
+
             Mail::to($user->email, $user->name)->send(
                 new PayoutProcessedMail(
                     userName: $user->name,
@@ -272,6 +315,54 @@ class EmailNotificationService
         } catch (Throwable $e) {
             self::$lastError = $e->getMessage();
             Log::error("Failed to send Payout Processed email to {$user->email}: ".$e->getMessage());
+
+            return false;
+        }
+    }
+
+    /**
+     * Send a Contact Us inquiry email to the configured support recipient.
+     */
+    public static function sendContactInquiry(
+        string $name,
+        string $email,
+        ?string $phone,
+        ?string $subject,
+        string $messageBody
+    ): bool {
+        self::$lastError = null;
+
+        try {
+            self::applyConfiguredMailFrom();
+
+            $contactEmail = trim((string) Setting::get('contact_email', ''));
+            $recipient = filter_var($contactEmail, FILTER_VALIDATE_EMAIL)
+                ? $contactEmail
+                : (string) config('mail.from.address', 'info@skilllearner.org');
+
+            if (! filter_var($recipient, FILTER_VALIDATE_EMAIL)) {
+                self::$lastError = 'No valid support recipient email is configured.';
+                Log::warning('Skipped sending Contact Inquiry email: '.self::$lastError);
+
+                return false;
+            }
+
+            Mail::to($recipient)->send(
+                new ContactInquiryMail(
+                    senderName: $name,
+                    senderEmail: $email,
+                    senderPhone: $phone,
+                    inquirySubject: $subject,
+                    messageBody: $messageBody
+                )
+            );
+
+            Log::info("Contact inquiry email sent from {$email} to {$recipient}.");
+
+            return true;
+        } catch (Throwable $e) {
+            self::$lastError = $e->getMessage();
+            Log::error("Failed to send Contact Inquiry email from {$email}: ".$e->getMessage());
 
             return false;
         }
